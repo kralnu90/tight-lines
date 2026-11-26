@@ -17,7 +17,7 @@ Fish the rivers, lakes and seas of a busy, trading world. Read the conditions, f
 - **Fishing:** 34 fish across a river, a lake, the coast and three boat spots, each with its own fight. Float, ledger, spinning and fly fishing, plus pots, traps and deep-sea pump and wind. Season, time, weather and bait all change what bites.
 - **Survival:** food, warmth, energy, health and water on a day and night clock with seasons. Camp out, light fires, boil water and patch up injuries. The inns are the only places to save, and hardcore means one life.
 - **Skills:** fishing, hunting, foraging and cooking each level to 50. Hunt and forage for the pot, and cook your catch into dishes worth far more than raw fish.
-- **Towns and trade:** four towns that each want different fish, sold for Fish Bucks. Request boards, reputation, festivals, gossip and market news.
+- **Towns and trade:** four towns that each want different fish, sold for K-Buks (Kb). Request boards, reputation, festivals, gossip and market news.
 - **Getting about:** drive between places, upgrade to a van or campervan, and take boats out from Saltwick to the bay, the wreck and the deep sea.
 - **Looks:** painted day and night scenes for the river, lake and coast, a picture for every inn, a film of the open road on every drive, and a sea scene for boat trips.
 - **Online leaderboard:** the heaviest fish of every species, shared between players. No account needed, and you can turn sharing off.
@@ -54,7 +54,7 @@ Fish the rivers, lakes and seas of a busy, trading world. Read the conditions, f
 | 1 · Fishing core | Fish, spots, techniques, gear grades, weather, journal, level unlocks, traps and pots, tilt controls | Done |
 | 2 · Survival | Clock, seasons, needs, camping, tavern saves, death rules, injuries, tuning | Done |
 | 3 · Camp skills | Text events, animal encounters, hunting, foraging, deeper cooking, skill levels | Done |
-| 4 · Towns and trade | Fish Bucks, shops, region map, four towns, request boards, reputation, news and gossip, festivals, seasonal prices, storage | Done |
+| 4 · Towns and trade | K-Buks, shops, region map, four towns, request boards, reputation, news and gossip, festivals, seasonal prices, storage | Done |
 | 5 · Progression | Car, van and campervan, boats, deep sea, legendary hunts, the Midgard Serpent, home base, pub games | First pass done |
 | 6 · Release | Tutorial (first pass done); art, sound, balancing, Android app | In progress |
 

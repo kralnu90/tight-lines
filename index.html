@@ -44,6 +44,7 @@ body{height:100%;background:var(--ink);color:var(--cream);font-family:var(--body
 .top{display:flex;align-items:center;gap:10px}
 .brand{font-family:var(--display);font-weight:700;font-size:22px;letter-spacing:.02em;color:var(--brass);line-height:1}
 .brand small{display:block;font-family:var(--body);font-weight:500;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.kb{display:inline-block;width:1.1em;height:1.1em;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAnUlEQVR4XmNgGGjAiMsB/89Y/keXYzQ5jqEeQwCbRnwGMSFLEqMZBL6vUYW7DsUAZHDp2h+s/B8P3qCIww3AZzvIMD0tFhSNMFfgdAEMIGtGtx0E8BpASDNBA0DOBhmCzWYYIOgFmCG4ANwAbIkEZDMIYzOEM+Q2OA2hBi0UgDSpcaHaiR4LMICREpETCS4Asx0EcOYFbAYha6QaAAD/mUkTj0WiJAAAAABJRU5ErkJggg==) center/contain no-repeat;image-rendering:pixelated;vertical-align:-0.2em;margin-right:3px}
 .lvl{margin-left:auto;white-space:nowrap;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:0}
 .lvl b{color:var(--cream);font-weight:700}
 .xpbar{height:4px;background:var(--panel-2);border-radius:2px;margin-top:3px;overflow:hidden;width:110px;margin-left:auto}
@@ -224,7 +225,7 @@ h3{margin:4px 0 0;font:700 12px var(--body);letter-spacing:.12em;text-transform:
 <div class="app">
   <header class="top">
     <div class="brand">Tight Lines<small id="who">Kralnu Games</small></div>
-    <div class="lvl"><div>Fishing <b id="lvl">Lv 1</b> · <b id="bucks">0</b> FB</div><div id="xptext">0 / 50 XP</div><div class="xpbar"><i id="xpfill"></i></div></div>
+    <div class="lvl"><div>Fishing <b id="lvl">Lv 1</b> · <i class="kb"></i><b id="bucks">0</b> Kb</div><div id="xptext">0 / 50 XP</div><div class="xpbar"><i id="xpfill"></i></div></div>
     <button class="iconbtn" id="btnLog" type="button">Log</button>
     <button class="iconbtn" id="btnMenu" type="button">Menu</button>
   </header>
@@ -365,8 +366,9 @@ function diff(){return DIFFS[(run&&run.diff)||"medium"]||DIFFS.medium;}
 const GRADES={Basic:"var(--muted)",Good:"var(--safe)",Fine:"#7fb3e0",Master:"var(--brass)"};
 const xpToNext=L=>Math.round(50*Math.pow(L,1.6)/10)*10;
 const SEASONS=["Spring","Summer","Autumn","Winter"];
-const VERSION="0.39.0";
+const VERSION="0.40.0";
 const CHANGELOG=[
+  {v: "0.40", date: "26 Nov 2026", title: "K-Buks", items: ["Fish Bucks are now K-Buks (Kb), the Kralnu Games currency, with a new hand-drawn gold coin icon. Your savings carry over exactly as they were"]},
   {v: "0.39", date: "16 Nov 2026", title: "Cards and tiles everywhere", items: ["The cook now has a menu: order fish and chips, stew, a ploughman's or the cook's own special, and eat it by the fire or take it away for your larder", "The cook's recipes are now Lessons, shown as cards", "The tackle shop, lessons, request board, harbour, garage, kit, keep net, locker and home store are all icon cards in a neat grid", "Your bag in the Kit screen is a set of tiles with counts", "Settings are split into four tiles: Controls, Game, Look and feel, and Testing", "Skills are four tiles with your level and progress; tap one for its unlocks"]},
   {v: "0.38.2", date: "16 Nov 2026", title: "Tiles all round", items: ["The Rest, Travel, camp, kitchen and news lists are icon tiles now too, with the time or price in a corner badge", "Travel tiles show just the place name, with what's there underneath"]},
   {v: "0.38.1", date: "16 Nov 2026", title: "Inside the inns", items: ["A new picture of the bar inside each inn, with the inn's own name on the plaque over the fireplace", "It's alive: the fire flickers, embers drift up the chimney, candles waver and the fairy lights twinkle", "It's at the top of Pub games, News and gossip and the Rest screen, and sits behind the cook, the request board and the pub games"]},
@@ -1460,7 +1462,7 @@ function fx(list){const out=[];const N=run.needs;
     else if(k==="warm"){N.warm=clamp(N.warm+v,0,100);out.push(`${v>0?"+":""}${v} warmth`);}
     else if(k==="stam"){N.stam=clamp(N.stam+v,0,100);out.push(`${v>0?"+":""}${v} energy`);}
     else if(k==="food"){N.food=clamp(N.food+v,0,100);out.push(`${v>0?"+":""}${v} food`);}
-    else if(k==="bucks"){run.bucks+=v;out.push(`+${v} Fish Bucks`);}
+    else if(k==="bucks"){run.bucks+=v;out.push(`+${v} K-Buks`);}
     else if(k==="mins"){advance(v);out.push(`${v>=60?(v/60)+" h":v+" min"} lost`);}
     else if(k==="ill"){run.ill=Math.max(run.ill,v);out.push("you feel ill");}
     else if(k==="bait"){const [b,n]=v;run.inv.bait[b]=(run.inv.bait[b]||0)+n;out.push(`+${n} ${b.toLowerCase()}`);}
@@ -1468,7 +1470,7 @@ function fx(list){const out=[];const N=run.needs;
     else if(k==="kit"){run.inv.gear[v]=1;out.push(`found: ${GEAR[v].name}`);if(v==="waterskin")run.water=Math.min(maxWater(),run.water+1.5);}
     else if(k==="fish"){const f=takeFish(v);if(f)out.push(`lost your ${prodName(f).toLowerCase()} (${lbOz(f.w)})`);}
     else if(k==="injure"){const had=!!run.inj[v];addInjury(v);out.push(had?`your ${INJ[v].n.toLowerCase()} is worse`:INJ[v].n.toLowerCase());}
-    else if(k==="recipe"){const r=learnRecipe();if(r)out.push(`learned a recipe: ${recipeTitle(r)}`);else{run.bucks+=15;out.push("+15 Fish Bucks");}}
+    else if(k==="recipe"){const r=learnRecipe();if(r)out.push(`learned a recipe: ${recipeTitle(r)}`);else{run.bucks+=15;out.push("+15 K-Buks");}}
     else if(k==="allfish"){const n=freshFish().length;run.keep=run.keep.filter(x=>isSpoiled(x));if(n)out.push(`lost ${n} fish from the keep net`);}
     else if(k==="meat"){const [id,n]=v;larderAdd(id,n);out.push(`+${n>1?n+" ":""}${FOODS[id].n.toLowerCase()}${n>1?" portions":""}`);}
     else if(k==="arrow"){if(run.inv.arrows>0){run.inv.arrows--;out.push("lost an arrow");}}
@@ -1844,18 +1846,18 @@ function cookScreen(view){
   const T=town(),tid=townId(),[spN,spP,spI]=COOK_SPECIAL[tid];
   const row=r=>{const R=RECIPES[r];if(R.secret||(R.region&&R.region!==tid))return "";const have=run.recipes.includes(r),price=R.feast?COOK_PRICE.feast:R.region?COOK_PRICE.region:COOK_PRICE.buy,lock=(R.region&&L<35)||(R.feast&&L<40);
     return `<div class="act" style="cursor:default" data-icon="${R.region?"🌟":R.feast?"👑":"📜"}"><span>${recipeTitle(r)}<small>${have?"You know this one.":lock?`${T.cook} will teach you at cooking level ${R.feast?40:35}.`:`Cooking level ${R.lv}. Uses ${R.need.map(ingName).join(" and ")}${(R.fish||1)>1?` and ${R.fish} fish`:""}${R.bbq?", on a camp BBQ":""}.`}</small></span>
-      ${have?"<em>Known</em>":lock?"":`<span style="display:flex;gap:6px">${(R.region||R.feast)&&rare>=0?`<button class="iconbtn" data-cf="${r}" type="button">Give a rare fish</button>`:""}<button class="iconbtn" data-cb="${r}" type="button" ${B>=price?"":"disabled"}>${price} FB</button></span>`}</div>`;};
+      ${have?"<em>Known</em>":lock?"":`<span style="display:flex;gap:6px">${(R.region||R.feast)&&rare>=0?`<button class="iconbtn" data-cf="${r}" type="button">Give a rare fish</button>`:""}<button class="iconbtn" data-cb="${r}" type="button" ${B>=price?"":"disabled"}>${price} Kb</button></span>`}</div>`;};
   const menu=[...COOK_MENU,{id:"special",n:spN,icon:spI,here:spP,away:spP+2,eat:{food:100,stam:25,warm:20,health:15},desc:`${T.cook}'s own. The best thing in ${T.n}.`}];
   const fxText=e=>Object.entries(e).map(([a,v])=>`+${v} ${({food:"food",stam:"energy",warm:"warmth",health:"health"})[a]}`).join(", ");
   let body;
   if(view==="order")body=`<p class="note">Eat by the fire now, or take it away for later. Takeaways go in your larder.</p>
     <div class="acts as-cards">${menu.map((m,i)=>`<div class="act" style="cursor:default" data-icon="${m.icon}"><span>${m.n}<small>${m.desc} ${fxText(m.eat)}.</small></span>
-      <span><button class="iconbtn" data-here="${i}" type="button" ${B>=m.here?"":"disabled"}>Eat here · ${m.here} FB</button><button class="iconbtn" data-away="${i}" type="button" ${B>=m.away?"":"disabled"}>Take away · ${m.away} FB</button></span></div>`).join("")}</div>`;
+      <span><button class="iconbtn" data-here="${i}" type="button" ${B>=m.here?"":"disabled"}>Eat here · ${m.here} Kb</button><button class="iconbtn" data-away="${i}" type="button" ${B>=m.away?"":"disabled"}>Take away · ${m.away} Kb</button></span></div>`).join("")}</div>`;
   else if(view==="learn")body=`<p class="note">Lessons cost coin, but bring a rare fish and you'll get ${T.n}'s own dishes for nothing. Regional dishes sell for 30% more in other towns.</p>
     <div class="acts as-cards">${Object.keys(RECIPES).map(row).join("")}</div>`;
   else body=`<p class="note">${T.cookText}</p><div class="tiles">${tile("order","🍲","Order a meal","")}${tile("learn","📜","Lessons",`${run.recipes.length}/${Object.keys(RECIPES).length-1}`)}</div>`;
   G.inside=true;showOverlay(`<span class="tag">${T.n}</span><h2>${view==="order"?"The menu":view==="learn"?"Lessons":`${T.cook}'s kitchen`}</h2>
-    <p class="note"><b style="color:var(--brass)">${B} Fish Bucks</b> · Cooking Lv ${L}</p>${body}
+    <p class="note"><b style="color:var(--brass)"><i class="kb"></i>${B} K-Buks</b> · Cooking Lv ${L}</p>${body}
     <div class="controls"><button class="big ghost" id="ckBack" type="button" style="flex:1">Back</button></div>`);
   document.querySelectorAll("[data-tile]").forEach(b=>b.onclick=()=>cookScreen(b.dataset.tile));
   document.querySelectorAll("[data-here]").forEach(b=>b.onclick=()=>{const m=menu[+b.dataset.here];if(run.bucks<m.here)return;run.bucks-=m.here;advance(30);const out=fxObj(m.eat);renderHud();toast(`${m.n}. ${out.join(", ")}`,false,2400);cookScreen("order");});
@@ -2082,9 +2084,9 @@ function fitsJob(j,k){const f=k.form||"raw";if(isSpoiled(k))return false;
   return false;}
 function jobReady(j){if(j.kind==="deliver")return false;const n=j.n||1;return run.keep.filter(k=>fitsJob(j,k)).length>=n;}
 function payJob(j){
-  const out=[`+${j.bucks} Fish Bucks`];run.bucks+=j.bucks;const x=j.extra;
-  if(x){if(x.recipe){const r=learnRecipe();if(r)out.push(`recipe: ${recipeTitle(r)}`);else{run.bucks+=15;out.push("+15 Fish Bucks");}}
-    if(x.kit){if(!run.inv.gear[x.kit]){run.inv.gear[x.kit]=1;out.push(GEAR[x.kit].name);if(x.kit==="waterskin")run.water=Math.min(maxWater(),run.water+1.5);}else{run.bucks+=20;out.push("+20 Fish Bucks");}}
+  const out=[`+${j.bucks} K-Buks`];run.bucks+=j.bucks;const x=j.extra;
+  if(x){if(x.recipe){const r=learnRecipe();if(r)out.push(`recipe: ${recipeTitle(r)}`);else{run.bucks+=15;out.push("+15 K-Buks");}}
+    if(x.kit){if(!run.inv.gear[x.kit]){run.inv.gear[x.kit]=1;out.push(GEAR[x.kit].name);if(x.kit==="waterskin")run.water=Math.min(maxWater(),run.water+1.5);}else{run.bucks+=20;out.push("+20 K-Buks");}}
     if(x.lure){run.inv.lures[x.lure]=(run.inv.lures[x.lure]||0)+x.n;out.push(`${x.n} ${x.lure.toLowerCase()}s`);}
     if(x.bait){run.inv.bait[x.bait]=(run.inv.bait[x.bait]||0)+x.n;out.push(`${x.n} ${x.bait.toLowerCase()}`);}}
   const t=j.kind==="deliver"?j.to:j.town;addRep(j.town,REP_GAIN[j.tier]);if(t!==j.town)addRep(t,1);
@@ -2103,12 +2105,12 @@ function deliverHere(t){if(!run.jobs)return;for(const j of run.jobs.slice())if(j
 function jobRow(j,here){
   const ready=jobReady(j),handable=here===j.town&&ready;
   const where=j.kind==="deliver"?`Deliver to ${TOWNS[j.to].n}`:here===j.town?(ready?"You have it":`Bring it here${j.n>1?` (${run.keep.filter(k=>fitsJob(j,k)).length}/${j.n})`:""}`):`Hand in at ${TOWNS[j.town].n}`;
-  return `<div class="act" style="cursor:default" data-icon="${JOB_ICON[j.kind]}"><span>${j.txt}<small>${TOWNS[j.town].n} · ${fmtDue(j.due)} · ${where}<br>Reward ${j.bucks} FB${j.extra?" and "+extraText(j.extra):""}</small></span>
+  return `<div class="act" style="cursor:default" data-icon="${JOB_ICON[j.kind]}"><span>${j.txt}<small>${TOWNS[j.town].n} · ${fmtDue(j.due)} · ${where}<br>Reward ${j.bucks} Kb${j.extra?" and "+extraText(j.extra):""}</small></span>
     <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${handable?`<button class="iconbtn" data-hand="${j.id}" type="button">Hand in</button>`:""}${here===j.town?`<button class="iconbtn" data-drop="${j.id}" type="button">Give up</button>`:""}</span></div>`;}
 function boardScreen(){
   const t=townId(),T=TOWNS[t],B=board(t),r=repOf(t),nx=repNext(r);if(!run.jobs)run.jobs=[];
   const full=run.jobs.length>=JOB_MAX;
-  const reqs=B.reqs.map(q=>`<div class="act" style="cursor:default" data-icon="${JOB_ICON[q.kind]}"><span>${q.txt} <small style="display:inline;color:${["","var(--muted)","var(--safe)","var(--brass)"][q.tier]}">${["","Easy","Medium","Hard"][q.tier]}</small><small>${q.sub} ${q.kind==="deliver"?"Due "+fmtDue(q.due).replace(/ ·.*/,"")+".":`Allows ${Math.round((q.due-absMin())/1440)} days.`}<br>Reward ${q.bucks} FB${q.extra?" and "+extraText(q.extra):""}</small></span>
+  const reqs=B.reqs.map(q=>`<div class="act" style="cursor:default" data-icon="${JOB_ICON[q.kind]}"><span>${q.txt} <small style="display:inline;color:${["","var(--muted)","var(--safe)","var(--brass)"][q.tier]}">${["","Easy","Medium","Hard"][q.tier]}</small><small>${q.sub} ${q.kind==="deliver"?"Due "+fmtDue(q.due).replace(/ ·.*/,"")+".":`Allows ${Math.round((q.due-absMin())/1440)} days.`}<br>Reward ${q.bucks} Kb${q.extra?" and "+extraText(q.extra):""}</small></span>
     <button class="iconbtn" data-take="${q.id}" type="button" ${full?"disabled":""}>Accept</button></div>`).join("");
   const L=level();
   G.inside=true;showOverlay(`<span class="tag">${T.n}</span><h2>Request board</h2>
@@ -2187,8 +2189,8 @@ function newsScreen(msg){
     <p class="note">You only know what's happening in other towns' markets if you hear about it. Read the paper or buy a round and listen in.${T.city?"":" Festival posters for this town are up on the wall."}</p>
     ${msg?`<p class="note" style="color:var(--cream)">${msg}</p>`:""}
     <div class="acts as-tiles">
-      <button class="act" id="nwPaper" type="button" ${paper||run.bucks<1?"disabled":""}><span>Buy the Kingsbridge Courier · 1 FB<small>${paper?"You've read today's edition.":"Market news from every town and the festival calendar."}</small></span></button>
-      <button class="act" id="nwRound" type="button" ${gossip||run.bucks<3?"disabled":""}><span>Buy a round and listen in · 3 FB<small>${gossip?"You've heard all the gossip in here today.":"Fishermen's tips, market rumours and who's paying for what."}</small></span><em>30 min</em></button>
+      <button class="act" id="nwPaper" type="button" ${paper||run.bucks<1?"disabled":""}><span>Buy the Kingsbridge Courier · 1 Kb<small>${paper?"You've read today's edition.":"Market news from every town and the festival calendar."}</small></span></button>
+      <button class="act" id="nwRound" type="button" ${gossip||run.bucks<3?"disabled":""}><span>Buy a round and listen in · 3 Kb<small>${gossip?"You've heard all the gossip in here today.":"Fishermen's tips, market rumours and who's paying for what."}</small></span><em>30 min</em></button>
     </div>
     <h3>Markets you know about</h3><div class="acts">${heard.length?heard.map(e=>`<div class="act" style="cursor:default"><span>${mktTag(e)}<small>${e.text}</small></span></div>`).join(""):'<p class="note">Nothing you\'ve heard of. Prices are as usual, as far as you know.</p>'}</div>
     <h3>Festivals</h3><div class="acts">${fests.length?fests.map(festLine).join(""):'<p class="note">No festivals you know of in the next 10 days.</p>'}</div>
@@ -2232,9 +2234,9 @@ function lockerScreen(){
   const net=run.keep.map((k,i)=>itemRow(k,i,(k,i)=>`<button class="iconbtn" data-in="${i}" type="button" ${paid&&used(L.items)+slotsOf(k)<=LOCKER_SLOTS?"":"disabled"}>Store</button>`)).join("");
   const box=L?L.items.map((k,i)=>itemRow(k,i,(k,i)=>`<button class="iconbtn" data-out="${i}" type="button" ${netFits(k)?"":"disabled"}>Take</button>`)).join(""):"";
   showOverlay(`<span class="tag">${T.n}</span><h2>Locker</h2>
-    <p class="note">${capF(T.landlord)} rents out lockers in the cold cellar: ${LOCKER_SLOTS} slots for ${LOCKER_RENT} FB a season (${LOCKER_DAYS} days). What you leave here stays here, and fresh fish still spoil, so it's best for salted and smoked fish.</p>
-    <p class="note"><b style="color:var(--brass)">${run.bucks} Fish Bucks</b> · ${L?(paid?`Paid up to the end of day ${L.until}.`:`Rent ran out on day ${L.until}. You can take things out, but not put anything in.`):"You don't rent one here."}</p>
-    <div class="acts"><button class="act" id="lkRent" type="button" ${run.bucks>=LOCKER_RENT?"":"disabled"}><span>${L?"Pay another season":"Rent a locker"} · ${LOCKER_RENT} FB<small>${L&&paid?`Paid to day ${L.until+LOCKER_DAYS}.`:`Paid to the end of day ${run.day+LOCKER_DAYS-1}.`}</small></span></button></div>
+    <p class="note">${capF(T.landlord)} rents out lockers in the cold cellar: ${LOCKER_SLOTS} slots for ${LOCKER_RENT} Kb a season (${LOCKER_DAYS} days). What you leave here stays here, and fresh fish still spoil, so it's best for salted and smoked fish.</p>
+    <p class="note"><b style="color:var(--brass)"><i class="kb"></i>${run.bucks} K-Buks</b> · ${L?(paid?`Paid up to the end of day ${L.until}.`:`Rent ran out on day ${L.until}. You can take things out, but not put anything in.`):"You don't rent one here."}</p>
+    <div class="acts"><button class="act" id="lkRent" type="button" ${run.bucks>=LOCKER_RENT?"":"disabled"}><span>${L?"Pay another season":"Rent a locker"} · ${LOCKER_RENT} Kb<small>${L&&paid?`Paid to day ${L.until+LOCKER_DAYS}.`:`Paid to the end of day ${run.day+LOCKER_DAYS-1}.`}</small></span></button></div>
     ${L?`<h3>In the locker (${used(L.items)}/${LOCKER_SLOTS} slots)</h3><div class="acts as-cards">${box||'<p class="note">Empty.</p>'}</div>`:""}
     <h3>Keep net (${netLabel()})</h3><div class="acts as-cards">${net||'<p class="note">Empty.</p>'}</div>
     <div class="controls"><button class="big ghost" id="lkBack" type="button" style="flex:1">Back</button></div>`);
@@ -2259,13 +2261,13 @@ function camperHere(){return !!(run&&veh().bed&&!isTown(run.loc));}
 function garageScreen(){
   const V=veh(),cur=run.car.kind,B=run.bucks,tradeIn=Math.floor(V.price/2);
   const rows=Object.keys(VEH).filter(k=>k!==cur).map(k=>{const X=VEH[k],cost=Math.max(0,X.price-tradeIn);
-    return `<div class="act" style="cursor:default"><span>${X.n} · ${X.price} FB<small>${X.desc}${X.price<V.price?" A step down, but it's cash back.":""}<br>${X.price>=V.price?`With your ${V.n.toLowerCase()} in part exchange: <b>${cost} FB</b>`:`They'd give you ${tradeIn-X.price} FB back`}</small></span>
+    return `<div class="act" style="cursor:default"><span>${X.n} · ${X.price} Kb<small>${X.desc}${X.price<V.price?" A step down, but it's cash back.":""}<br>${X.price>=V.price?`With your ${V.n.toLowerCase()} in part exchange: <b>${cost} Kb</b>`:`They'd give you ${tradeIn-X.price} Kb back`}</small></span>
       <button class="iconbtn" data-veh="${k}" type="button" ${B>=cost?"":"disabled"}>${X.price>=V.price?"Buy":"Swap"}</button></div>`;}).join("");
   showOverlay(`<span class="tag">Kingsbridge</span><h2>Kingsbridge Motors</h2>
     <p class="note">A yard behind the market full of vans with ladders on the roof. The mechanic wipes his hands and nods at your ${V.n.toLowerCase()}.</p>
-    <p class="note"><b style="color:var(--brass)">${B} Fish Bucks</b></p>
+    <p class="note"><b style="color:var(--brass)"><i class="kb"></i>${B} K-Buks</b></p>
     <h3>Your vehicle</h3><div class="acts as-cards" data-ico="🚗"><div class="act" style="cursor:default"><span>${V.n}<small>${V.desc}${cooled()?" Fresh fish keep half as long again.":""}</small></span></div>
-    ${V.fridge?"":`<div class="act" style="cursor:default" data-icon="🧊"><span>Cool box · ${COOLBOX} FB<small>Packed with ice in the boot. Fresh fish keep half as long again, about 4.5 days. Moves with you if you change vehicle.</small></span>${run.car.cool?"<em>Fitted</em>":`<button class="iconbtn" id="gCool" type="button" ${B>=COOLBOX?"":"disabled"}>Buy</button>`}</div>`}</div>
+    ${V.fridge?"":`<div class="act" style="cursor:default" data-icon="🧊"><span>Cool box · ${COOLBOX} Kb<small>Packed with ice in the boot. Fresh fish keep half as long again, about 4.5 days. Moves with you if you change vehicle.</small></span>${run.car.cool?"<em>Fitted</em>":`<button class="iconbtn" id="gCool" type="button" ${B>=COOLBOX?"":"disabled"}>Buy</button>`}</div>`}</div>
     <h3>For sale</h3><div class="acts as-cards" data-ico="🚐">${rows}</div>
     <p class="note">Part exchange: your current vehicle is worth half what it cost.</p>
     <div class="controls"><button class="big ghost" id="gBack" type="button" style="flex:1">Back</button></div>`);
@@ -2414,8 +2416,8 @@ const TRIPS={
   deep:{lvl:40,hire:60,hrs:6,desc:"Ninety metres of cold water an hour and a half out. Haddock, hake, monkfish and turbot, and from fishing level 45 the big game: blue shark, halibut and bluefin tuna."}
 };
 const BOATS={
-  cobble:{n:"Cobble",price:320,lvl:35,fuel:5,reach:["bay","wreck"],desc:"A sturdy little clinker boat with an outboard. Bay and wreck trips whenever you like, as long as you like. Fuel is 5 FB a trip."},
-  cruiser:{n:"Offshore cruiser",price:750,lvl:40,fuel:15,reach:["bay","wreck","deep"],cabin:true,desc:"A proper sea boat with a wheelhouse and a cabin. Goes out to the deeps, and you can sleep aboard. Fuel is 15 FB a trip."}
+  cobble:{n:"Cobble",price:320,lvl:35,fuel:5,reach:["bay","wreck"],desc:"A sturdy little clinker boat with an outboard. Bay and wreck trips whenever you like, as long as you like. Fuel is 5 Kb a trip."},
+  cruiser:{n:"Offshore cruiser",price:750,lvl:40,fuel:15,reach:["bay","wreck","deep"],cabin:true,desc:"A proper sea boat with a wheelhouse and a cabin. Goes out to the deeps, and you can sleep aboard. Fuel is 15 Kb a trip."}
 };
 function lvOk(n){return save.settings.unlockAll||level()>=n;}
 function onBoat(){return !!(run&&SPOTS[run.loc]&&SPOTS[run.loc].boat);}
@@ -2423,17 +2425,17 @@ function harbourScreen(){
   const B=run.bucks,own=run.boat&&BOATS[run.boat];
   const trip=k=>{const T=TRIPS[k],S=SPOTS[k],ok=lvOk(T.lvl);
     return `<div class="act" style="cursor:default"><span>${S.name}<small>${T.desc}<br>${ok?`${fmtMins(S.travel.saltwick)} out. Hired: Jory gives you ${T.hrs} hours' fishing, then brings you back.${own&&!own.reach.includes(k)?` Your ${own.n.toLowerCase()} can't go this far out.`:""}`:`Needs fishing level ${T.lvl}.`}</small></span>
-      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${own&&own.reach.includes(k)?`<button class="iconbtn" data-own="${k}" type="button" ${ok&&B>=own.fuel?"":"disabled"}>Your boat · ${own.fuel} FB</button>`:""}<button class="iconbtn" data-hire="${k}" type="button" ${ok&&B>=T.hire?"":"disabled"}>Hire · ${T.hire} FB</button></span></div>`;};
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${own&&own.reach.includes(k)?`<button class="iconbtn" data-own="${k}" type="button" ${ok&&B>=own.fuel?"":"disabled"}>Your boat · ${own.fuel} Kb</button>`:""}<button class="iconbtn" data-hire="${k}" type="button" ${ok&&B>=T.hire?"":"disabled"}>Hire · ${T.hire} Kb</button></span></div>`;};
   if(run.boatDmg){showOverlay(`<span class="tag">Saltwick</span><h2>The harbour</h2><p>Jory walks round the boat twice, sucking his teeth. "She took a wave she shouldn't have survived. Nobody's going out until she's patched."</p>
-    <p class="note"><b style="color:var(--brass)">${B} Fish Bucks</b></p><div class="acts"><button class="act" id="hbFix" type="button" ${B>=40?"":"disabled"}><span>Pay for the repairs · 40 FB<small>New planks, new paint, and Jory stops muttering.</small></span></button></div>
+    <p class="note"><b style="color:var(--brass)"><i class="kb"></i>${B} K-Buks</b></p><div class="acts"><button class="act" id="hbFix" type="button" ${B>=40?"":"disabled"}><span>Pay for the repairs · 40 Kb<small>New planks, new paint, and Jory stops muttering.</small></span></button></div>
     <div class="controls"><button class="big ghost" id="hbBack" type="button" style="flex:1">Back</button></div>`);
     $("#hbFix").onclick=()=>{run.bucks-=40;run.boatDmg=0;renderHud();toast("Patched up and seaworthy.",false,1800);harbourScreen();};$("#hbBack").onclick=tavernMenu;return;}
   showOverlay(`<span class="tag">Saltwick</span><h2>The harbour</h2>
     <p class="note">Lobster pots stacked on the quay and a row of boats knocking together on the tide. Jory, the skipper, is leaning on his wheelhouse with a flask of tea.</p>
-    <p class="note"><b style="color:var(--brass)">${B} Fish Bucks</b> · Fishing Lv ${level()}</p>
+    <p class="note"><b style="color:var(--brass)"><i class="kb"></i>${B} K-Buks</b> · Fishing Lv ${level()}</p>
     <h3>Trips</h3><div class="acts as-cards" data-ico="⛵">${Object.keys(TRIPS).map(trip).join("")}</div>
     <h3>Your own boat</h3><div class="acts as-cards" data-ico="🚤">${Object.keys(BOATS).map(k=>{const X=BOATS[k],cost=Math.max(0,X.price-(own?Math.floor(own.price/2):0)),mine=run.boat===k,lower=own&&X.price<own.price;
-      return `<div class="act" style="cursor:default"><span>${X.n} · ${X.price} FB<small>${X.desc}${lvOk(X.lvl)?"":` Needs fishing level ${X.lvl}.`}${own&&!mine&&!lower?`<br>With your ${own.n.toLowerCase()} in part exchange: <b>${cost} FB</b>`:""}</small></span>${mine?"<em>Moored here</em>":lower?"":`<button class="iconbtn" data-buyboat="${k}" type="button" ${lvOk(X.lvl)&&B>=cost?"":"disabled"}>Buy</button>`}</div>`;}).join("")}</div>
+      return `<div class="act" style="cursor:default"><span>${X.n} · ${X.price} Kb<small>${X.desc}${lvOk(X.lvl)?"":` Needs fishing level ${X.lvl}.`}${own&&!mine&&!lower?`<br>With your ${own.n.toLowerCase()} in part exchange: <b>${cost} Kb</b>`:""}</small></span>${mine?"<em>Moored here</em>":lower?"":`<button class="iconbtn" data-buyboat="${k}" type="button" ${lvOk(X.lvl)&&B>=cost?"":"disabled"}>Buy</button>`}</div>`;}).join("")}</div>
     <p class="note">Bring heavy line and sea bait: squid, deadbait, ragworm and peeler crab. There's no fire and no fresh water at sea, so eat and drink before you go.${save.settings.unlockAll&&level()<25?" Testing switch on: levels skipped.":""}</p>
     <div class="controls"><button class="big ghost" id="hbBack" type="button" style="flex:1">Back</button></div>`);
   document.querySelectorAll("[data-hire]").forEach(b=>b.onclick=()=>{const k=b.dataset.hire,T=TRIPS[k];if(run.bucks<T.hire)return;run.bucks-=T.hire;
@@ -2531,19 +2533,19 @@ function legendOffer(t){const pool=(LEGEND_BOARD[t]||[]).filter(id=>!(run.legend
 function legendRow(t){const L=level(),hunt=run.hunt,id=legendOffer(t);
   if(!lvOk(30))return `<div class="act wide" style="cursor:default;opacity:.75" data-icon="🏆"><span> Legendary hunt · a sealed notice<small>Only for anglers of fishing level 30 and above. You're level ${L}.</small></span></div>`;
   if(hunt){const F=fishById(hunt.id),have=run.keep.some(k=>k.id===hunt.id&&!isSpoiled(k));
-    return `<div class="act wide" style="cursor:default;border-color:var(--brass)" data-icon="🏆"><span> Your legendary hunt: ${F.name}<small>${LEGENDS[hunt.id].hint}<br>Reward ${LEGENDS[hunt.id].reward} FB and a piece of Master gear, from ${TOWNS[hunt.town].n}. No time limit.</small></span>
+    return `<div class="act wide" style="cursor:default;border-color:var(--brass)" data-icon="🏆"><span> Your legendary hunt: ${F.name}<small>${LEGENDS[hunt.id].hint}<br>Reward ${LEGENDS[hunt.id].reward} Kb and a piece of Master gear, from ${TOWNS[hunt.town].n}. No time limit.</small></span>
       <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${have&&t===hunt.town?`<button class="iconbtn" id="lgHand" type="button">Hand it in</button>`:""}<button class="iconbtn" id="lgDrop" type="button">Give up</button></span></div>`;}
   if(!id)return `<div class="act wide" style="cursor:default;opacity:.75" data-icon="🏆"><span> Legendary hunt<small>You've landed every legend this board knows of. They're still talking about it.</small></span></div>`;
   const F=fishById(id);
-  return `<div class="act wide" style="cursor:default;border-color:var(--brass)" data-icon="🏆"><span> Legendary hunt: ${F.name}<small>${LEGENDS[id].hint}<br>Reward ${LEGENDS[id].reward} FB and a piece of Master gear. No time limit, one hunt at a time.</small></span><button class="iconbtn" id="lgTake" type="button">Take it on</button></div>`;}
+  return `<div class="act wide" style="cursor:default;border-color:var(--brass)" data-icon="🏆"><span> Legendary hunt: ${F.name}<small>${LEGENDS[id].hint}<br>Reward ${LEGENDS[id].reward} Kb and a piece of Master gear. No time limit, one hunt at a time.</small></span><button class="iconbtn" id="lgTake" type="button">Take it on</button></div>`;}
 function bindLegend(t,again){const id=legendOffer(t);
   const tk=$("#lgTake");if(tk)tk.onclick=()=>{run.hunt={id,town:t};toast(`You pin the notice for ${fishById(id).name} to your hat.`,false,2200);again();};
   const dr=$("#lgDrop");if(dr)dr.onclick=()=>{run.hunt=null;toast("You let the legend be, for now.",false,1800);again();};
   const hd=$("#lgHand");if(hd)hd.onclick=()=>{const h=run.hunt,i=run.keep.findIndex(k=>k.id===h.id&&!isSpoiled(k));if(i<0)return;run.keep.splice(i,1);
     run.bucks+=LEGENDS[h.id].reward;addRep(t,15);(run.legends=run.legends||[]).push(h.id);
-    const m=["kingfisher","seaforge","splitcane"].filter(g=>!run.inv.gear[g]);let extra="";if(m.length){const g=pick(m);run.inv.gear[g]=1;extra=` and the ${GEAR[g].name}`;}else{run.bucks+=300;extra=" and 300 FB on top";}
+    const m=["kingfisher","seaforge","splitcane"].filter(g=>!run.inv.gear[g]);let extra="";if(m.length){const g=pick(m);run.inv.gear[g]=1;extra=` and the ${GEAR[g].name}`;}else{run.bucks+=300;extra=" and 300 Kb on top";}
     run.hunt=null;renderHud();showOverlay(`<span class="tag">Legend</span><h2>${fishById(h.id).name}</h2><p>The whole inn turns out to see it. Someone fetches a camera, someone else fetches the landlord, and by closing time the story's already grown a foot.</p>
-      <p class="note">+${LEGENDS[h.id].reward} Fish Bucks${extra}. ${TOWNS[t].n} will never forget it.</p><div class="controls"><button class="big strike" id="lgOk" type="button" style="flex:1">Wonderful</button></div>`);$("#lgOk").onclick=again;};}
+      <p class="note">+${LEGENDS[h.id].reward} K-Buks${extra}. ${TOWNS[t].n} will never forget it.</p><div class="controls"><button class="big strike" id="lgOk" type="button" style="flex:1">Wonderful</button></div>`);$("#lgOk").onclick=again;};}
 
 // The Skald: a remnant of the old days, drawn to the shard. Only comes to a camp, in the dead of night.
 function skaldVisit(then){
@@ -2603,8 +2605,8 @@ function landAgent(){
   const B=run.bucks;
   showOverlay(`<span class="tag">Kingsbridge</span><h2>The land agent</h2>
     <p class="note">A tidy office over the bank, all maps and pipe smoke. "Alder Hollow," says the agent, tapping a plot between Willowmere and the lake. "Half an hour from the Arms, half an hour from the water, and nobody's built on it for a hundred years."</p>
-    <p class="note"><b style="color:var(--brass)">${B} Fish Bucks</b></p>
-    <div class="acts"><div class="act" style="cursor:default"><span>🏡 ${HOME.n} · ${HOME.price} FB<small>A plot of your own with a tent pitch and a lock-up store (20 slots). Build on it over time: a cabin, a smokehouse, a fish pond, a garden and a trophy wall. It goes on the map.</small></span>${owns()?"<em>Yours</em>":`<button class="iconbtn" id="laBuy" type="button" ${B>=HOME.price?"":"disabled"}>Buy</button>`}</div></div>
+    <p class="note"><b style="color:var(--brass)"><i class="kb"></i>${B} K-Buks</b></p>
+    <div class="acts"><div class="act" style="cursor:default"><span>🏡 ${HOME.n} · ${HOME.price} Kb<small>A plot of your own with a tent pitch and a lock-up store (20 slots). Build on it over time: a cabin, a smokehouse, a fish pond, a garden and a trophy wall. It goes on the map.</small></span>${owns()?"<em>Yours</em>":`<button class="iconbtn" id="laBuy" type="button" ${B>=HOME.price?"":"disabled"}>Buy</button>`}</div></div>
     <div class="controls"><button class="big ghost" id="laBack" type="button" style="flex:1">Back</button></div>`);
   if($("#laBuy"))$("#laBuy").onclick=()=>{run.bucks-=HOME.price;run.home={built:{},store:[],pond:[],garden:0};renderHud();toast(`${HOME.n} is yours. It's on the map.`,false,2600);landAgent();};
   $("#laBack").onclick=tavernMenu;}
@@ -2612,7 +2614,7 @@ function homeMenu(view){
   const H=run.home,B=run.bucks,$=q=>document.querySelector(q)||{},night=run.min>=18*60||run.min<5*60;
   const items=(list,btn)=>list.map((k,i)=>itemRow(k,i,btn)).join("")||'<p class="note">Empty.</p>';
   let body,title=HOME.n;
-  if(view==="build"){title="Build";body=`<div class="acts">${Object.keys(BUILDS).map(k=>{const X=BUILDS[k];return `<div class="act" style="cursor:default"><span>${X.icon} ${X.n} · ${X.price} FB<small>${X.desc}</small></span>${H.built[k]?"<em>Built</em>":`<button class="iconbtn" data-build="${k}" type="button" ${B>=X.price?"":"disabled"}>Build</button>`}</div>`;}).join("")}</div>`;}
+  if(view==="build"){title="Build";body=`<div class="acts">${Object.keys(BUILDS).map(k=>{const X=BUILDS[k];return `<div class="act" style="cursor:default"><span>${X.icon} ${X.n} · ${X.price} Kb<small>${X.desc}</small></span>${H.built[k]?"<em>Built</em>":`<button class="iconbtn" data-build="${k}" type="button" ${B>=X.price?"":"disabled"}>Build</button>`}</div>`;}).join("")}</div>`;}
   else if(view==="store"){title=`Store (${used(H.store)}/${homeSlots()} slots)`;
     body=`<h3>In the store</h3><div class="acts as-cards">${items(H.store,(k,i)=>`<button class="iconbtn" data-out="${i}" type="button" ${netFits(k)?"":"disabled"}>Take</button>`)}</div>
     <h3>Keep net (${netLabel()})</h3><div class="acts as-cards">${items(run.keep,(k,i)=>`<button class="iconbtn" data-in="${i}" type="button" ${used(H.store)+slotsOf(k)<=homeSlots()?"":"disabled"}>Store</button>`)}</div>`;}
@@ -2637,7 +2639,7 @@ function homeMenu(view){
       ${tile("build","🔨","Build","")}
       ${tile("travel","🗺️","Travel","")}
     </div>`;
-  showOverlay(`<span class="tag">Home</span><h2>${title}</h2><p class="note"><b style="color:var(--brass)">${B} Fish Bucks</b></p>${body}
+  showOverlay(`<span class="tag">Home</span><h2>${title}</h2><p class="note"><b style="color:var(--brass)"><i class="kb"></i>${B} K-Buks</b></p>${body}
     <div class="controls">${view?`<button class="big ghost" id="hBack" type="button" style="flex:1">Back</button>`:`<button class="big ghost" id="hKit" type="button" style="flex:1">Kit</button><button class="big ghost" id="hLog" type="button" style="flex:1">Log</button><button class="big ghost" id="hMenu" type="button" style="flex:1">Menu</button>`}</div>`);
   const again=()=>homeMenu(view);
   $("#hBack").onclick=()=>homeMenu();$("#hKit").onclick=()=>kitScreen(()=>homeMenu());$("#hLog").onclick=()=>logBook(()=>homeMenu());$("#hMenu").onclick=pauseMenu;
@@ -2667,7 +2669,7 @@ function pubMenu(){
   const t=townId(),[rival]=PUB_RIVAL[t],B=run.bucks;
   G.inside=true;showOverlay(`${pubSceneHtml()}<span class="tag">${TOWNS[t].n}</span><h2>Pub games</h2>
     <p class="note">${rival} is propping up the bar and looking for a game. Each game takes about half an hour.</p>
-    <p class="note"><b style="color:var(--brass)">${B} Fish Bucks</b> · Stake: ${[2,5,10,20].map(v=>`<button class="iconbtn" data-stake="${v}" type="button" style="${v===pubStake?"border-color:var(--brass);color:var(--brass)":""}">${v} FB</button>`).join(" ")}</p>
+    <p class="note"><b style="color:var(--brass)"><i class="kb"></i>${B} K-Buks</b> · Stake: ${[2,5,10,20].map(v=>`<button class="iconbtn" data-stake="${v}" type="button" style="${v===pubStake?"border-color:var(--brass);color:var(--brass)":""}">${v} Kb</button>`).join(" ")}</p>
     <div class="tiles">
       ${tileB("pgDarts","🎯","Darts",B>=pubStake?"":"disabled")}
       ${tileB("pgPoker","🃏","Five-card draw",B>=pubStake?"":"disabled")}
@@ -2678,7 +2680,7 @@ function pubMenu(){
   document.querySelectorAll("[data-stake]").forEach(b=>b.onclick=()=>{pubStake=+b.dataset.stake;pubMenu();});
   startPubScene();$("#pgDarts").onclick=()=>darts();$("#pgPoker").onclick=()=>poker();$("#pgHiLo").onclick=()=>hilo();$("#pgBack").onclick=tavernMenu;}
 function pubResult(title,text,delta){run.bucks+=delta;advance(30);renderHud();
-  G.inside=true;showOverlay(`<span class="tag">Pub games</span><h2>${title}</h2><p>${text}</p><p class="note">${delta>0?`+${delta}`:delta<0?`−${-delta}`:"±0"} Fish Bucks · you have ${run.bucks}</p>
+  G.inside=true;showOverlay(`<span class="tag">Pub games</span><h2>${title}</h2><p>${text}</p><p class="note">${delta>0?`+${delta}`:delta<0?`−${-delta}`:"±0"} K-Buks · you have ${run.bucks}</p>
     <div class="controls"><button class="big ghost" id="prMenu" type="button" style="flex:1">Pub games</button><button class="big strike" id="prBar" type="button" style="flex:1">Back to the bar</button></div>`);
   $("#prMenu").onclick=pubMenu;$("#prBar").onclick=tavernMenu;}
 
@@ -2754,11 +2756,11 @@ const HILO_PAY=[1,1.4,2,3,4.5,7];
 function hilo(){const stake=pubStake,d=deck();let cur=d.pop(),streak=0,msg="";
   const show=()=>{G.inside=true;showOverlay(`<span class="tag">Higher or lower</span><h2>${streak?`${streak} in a row`:"Call it"}</h2>
     <div class="phand">${cardHtml(cur)}</div><p class="note" style="text-align:center">${msg||"Will the next card be higher or lower?"}</p>
-    <p class="note" style="text-align:center">Stake ${stake} FB · cash out now for <b style="color:var(--brass)">${Math.round(stake*HILO_PAY[Math.min(streak,5)])} FB</b></p>
+    <p class="note" style="text-align:center">Stake ${stake} Kb · cash out now for <b style="color:var(--brass)">${Math.round(stake*HILO_PAY[Math.min(streak,5)])} Kb</b></p>
     <div class="controls"><button class="big strike" id="hlHi" type="button" style="flex:1">Higher</button><button class="big strike" id="hlLo" type="button" style="flex:1">Lower</button></div>
     <div class="controls"><button class="big ghost" id="hlCash" type="button" style="flex:1" ${streak?"":"disabled"}>Cash out</button></div>`,"event");
     const call=up=>{const nx=d.pop();if(nx.r===cur.r){msg=`${RANKN[nx.r]||nx.r}${nx.s}: a match. Free go.`;cur=nx;return show();}
-      if((nx.r>cur.r)===up){streak++;cur=nx;msg=`${RANKN[nx.r]||nx.r}${nx.s}. Right!`;if(streak>=5)return pubResult("Five in a row!",`The whole bar's watching. ${Math.round(stake*HILO_PAY[5])} FB on the table.`,Math.round(stake*HILO_PAY[5])-stake);return show();}
+      if((nx.r>cur.r)===up){streak++;cur=nx;msg=`${RANKN[nx.r]||nx.r}${nx.s}. Right!`;if(streak>=5)return pubResult("Five in a row!",`The whole bar's watching. ${Math.round(stake*HILO_PAY[5])} Kb on the table.`,Math.round(stake*HILO_PAY[5])-stake);return show();}
       pubResult("Wrong call",`It was the ${RANKN[nx.r]||nx.r}${nx.s}. There goes your stake.`,-stake);};
     $("#hlHi").onclick=()=>call(true);$("#hlLo").onclick=()=>call(false);
     $("#hlCash").onclick=()=>pubResult("Cashed out",`You quit while you're ahead after ${streak} right.`,Math.round(stake*HILO_PAY[Math.min(streak,5)])-stake);};
@@ -2775,7 +2777,7 @@ const TUT=[
   {t:"You'll get hungry and cold out here. Tap <b>Camp</b>, then <b>Fire and rest</b>, and light a campfire.",sel:'#btnCamp,[data-tile="rest"],#aFire,#aStove',on:{fire:6}},
   {t:"Now eat. At Camp, open <b>Keep net</b>, tap <b>Cook</b> on a fish, then <b>Cook and eat it now</b>.",sel:'#btnCamp,#campBack,[data-tile="net"],[data-cook],[data-kc="eatcook"]',on:{ate:7}},
   {t:"Fed and warm. Camping never saves your game, so head back to the inn: <b>Camp</b>, <b>Travel</b>, then <b>the Willowmere Arms</b>.",sel:'#btnCamp,#campBack,[data-tile="travel"],[data-go="tavern"]',on:{tavern:8}},
-  {t:"Tap <b>Sell catch</b> to turn your fish into Fish Bucks.",sel:'[data-tile="sell"],#sAll',on:{sold:9}},
+  {t:"Tap <b>Sell catch</b> to turn your fish into K-Buks.",sel:'[data-tile="sell"],#sAll',on:{sold:9}},
   {t:"Last thing: tap <b>Rest and save</b>, then <b>Stay the night</b>. Inns are the only places that save your game.",sel:'#sBackT,[data-tile="rest"],#tStay,#tBarn',on:{saved:10}},
   {t:"That's the basics! When you're ready: the <b>Requests</b> board has paid jobs, the <b>kitchen</b> teaches recipes, and the <b>tackle shop</b> sells better gear. <b>How to play</b> in the Menu has the rest. Tight lines!",done:true}
 ];
@@ -2932,17 +2934,17 @@ function sellScreen(){
     if(Math.abs(q.rm-1)>=0.01)tags.push(`standing ${q.rm>1?"+":"−"}${Math.abs(Math.round((q.rm-1)*100))}%`);
     if(run.jobs&&run.jobs.some(j=>fitsJob(j,k)))tags.push("wanted for a request");
     return `<div class="act" style="cursor:default"><span>${prodName(k)} · ${lbOz(k.w)} <span class="stars" style="font-size:12px">${stars(k.stars||3)}</span><small>${tags.join(" · ")}</small></span>
-    ${q.p>0?`<button class="iconbtn" data-sell="${i}" type="button">Sell ${q.p} FB</button>`:`<button class="iconbtn" data-dump="${i}" type="button">Bin it</button>`}</div>`;}).join("");
+    ${q.p>0?`<button class="iconbtn" data-sell="${i}" type="button">Sell ${q.p} Kb</button>`:`<button class="iconbtn" data-dump="${i}" type="button">Bin it</button>`}</div>`;}).join("");
   const total=run.keep.reduce((a,k)=>a+fishPrice(k).p,0);
   const T=town();
   showOverlay(`<h2>Sell your catch</h2><p class="note">${capF(T.landlord)} buys for the kitchen and the market. ${T.city?`${T.n} is the city: every kind of fish sells at a fair price, rare fish fetch 50% more and dishes 25% more.`:`${T.n} is a ${T.kind}: ${T.want.toLowerCase()} fish fetch more, ${T.home.toLowerCase()} fish less.`} Regional dishes sell for more away from home. Flood the market with one kind and the price drops for a while.</p>
-  <p class="note"><b style="color:var(--brass)">${run.bucks} Fish Bucks</b></p>
+  <p class="note"><b style="color:var(--brass)"><i class="kb"></i>${run.bucks} K-Buks</b></p>
   <div class="acts">${rows||'<p class="note">Nothing to sell. Go and catch something.</p>'}</div>
   <div class="controls"><button class="big ghost" id="sBackT" type="button" style="flex:1">Back</button>${total?`<button class="big strike" id="sAll" type="button">Sell all</button>`:""}</div>`);
   const sell=i=>{const k=run.keep[i];const q=fishPrice(k);run.bucks+=q.p;setTimeout(()=>tut("sold"),0);if(repOf(townId())<10)addRep(townId(),0.2);run.market[mkKey(k.id)]=(run.market[mkKey(k.id)]||0)+1;run.keep.splice(i,1);return q.p;};
-  document.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>{const p=sell(+b.dataset.sell);toast(`+${p} Fish Bucks`);renderHud();sellScreen();});
+  document.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>{const p=sell(+b.dataset.sell);toast(`+${p} K-Buks`);renderHud();sellScreen();});
   document.querySelectorAll("[data-dump]").forEach(b=>b.onclick=()=>{run.keep.splice(+b.dataset.dump,1);sellScreen();});
-  if($("#sAll"))$("#sAll").onclick=()=>{let got=0;for(let i=run.keep.length-1;i>=0;i--){if(fishPrice(run.keep[i]).p>0)got+=sell(i);}toast(`+${got} Fish Bucks`);renderHud();sellScreen();};
+  if($("#sAll"))$("#sAll").onclick=()=>{let got=0;for(let i=run.keep.length-1;i>=0;i--){if(fishPrice(run.keep[i]).p>0)got+=sell(i);}toast(`+${got} K-Buks`);renderHud();sellScreen();};
   $("#sBackT").onclick=tavernMenu;
 }
 function shopStock(){
@@ -2956,21 +2958,21 @@ function shopStock(){
 function shopScreen(tab){
   const B=run.bucks,tabs=[["bait","🪱 Bait"],["lures","🪝 Lures"],["lines","🧵 Line"],["gear","🎣 Gear"],["hunt","🏹 Hunt"],["kitchen","🏕️ Camp"]];
   let body="";
-  if(tab==="bait")body=Object.entries(BAITS).map(([b,[p,n]])=>`<div class="act" style="cursor:default"><span>${b} · ×${n}<small>You have ${run.inv.bait[b]||0}</small></span><button class="iconbtn" data-bb="${b}" type="button" ${B>=p?"":"disabled"}>${p} FB</button></div>`).join("");
-  if(tab==="lures")body=Object.entries(LURES).map(([l,p])=>`<div class="act" style="cursor:default"><span>${l}<small>Lost if the line breaks or snags. You have ${run.inv.lures[l]||0}</small></span><button class="iconbtn" data-bl="${l}" type="button" ${B>=p?"":"disabled"}>${p} FB</button></div>`).join("");
-  if(tab==="lines")body=Object.entries(LINES).filter(([k,L])=>L.price>0).map(([k,L])=>`<div class="act" style="cursor:default"><span>${L.name}<small>${k==="Light"?"Breaks easily, but shy fish don't mind it.":L.all?"Very strong. Most fish are wary of it.":"Stronger. Shy fish notice it."}</small></span>${run.inv.lines[k]?'<em>Owned</em>':`<button class="iconbtn" data-bn="${k}" type="button" ${B>=L.price?"":"disabled"}>${L.price} FB</button>`}</div>`).join("");
+  if(tab==="bait")body=Object.entries(BAITS).map(([b,[p,n]])=>`<div class="act" style="cursor:default"><span>${b} · ×${n}<small>You have ${run.inv.bait[b]||0}</small></span><button class="iconbtn" data-bb="${b}" type="button" ${B>=p?"":"disabled"}>${p} Kb</button></div>`).join("");
+  if(tab==="lures")body=Object.entries(LURES).map(([l,p])=>`<div class="act" style="cursor:default"><span>${l}<small>Lost if the line breaks or snags. You have ${run.inv.lures[l]||0}</small></span><button class="iconbtn" data-bl="${l}" type="button" ${B>=p?"":"disabled"}>${p} Kb</button></div>`).join("");
+  if(tab==="lines")body=Object.entries(LINES).filter(([k,L])=>L.price>0).map(([k,L])=>`<div class="act" style="cursor:default"><span>${L.name}<small>${k==="Light"?"Breaks easily, but shy fish don't mind it.":L.all?"Very strong. Most fish are wary of it.":"Stronger. Shy fish notice it."}</small></span>${run.inv.lines[k]?'<em>Owned</em>':`<button class="iconbtn" data-bn="${k}" type="button" ${B>=L.price?"":"disabled"}>${L.price} Kb</button>`}</div>`).join("");
   if(tab==="gear")body=`<p class="note">Today's gear. The stock changes every day${town().city?", and the city shop carries more than the villages":""}.</p>`+shopStock().map(id=>{const g=GEAR[id];
-    return `<div class="act" style="cursor:default" data-icon="${{rod:"🎣",flyrod:"🪶",reel:"⚙️",kit:"🎒"}[g.type]||"🎣"}"><span>${g.name} <small style="display:inline;color:${GRADES[g.grade]}">${g.grade}</small><small>${g.desc}${gearStats(g)}</small></span>${run.inv.gear[id]?'<em>Owned</em>':`<button class="iconbtn" data-bg="${id}" type="button" ${B>=g.price?"":"disabled"}>${g.price} FB</button>`}</div>`;}).join("");
-  if(tab==="bait")body+=`<div class="act" style="cursor:default"><span>Trap or pot<small>Crayfish traps inland, crab and lobster pots on the coast. Needs fishing level 20. You have ${run.inv.pots}</small></span><button class="iconbtn" data-bp="1" type="button" ${B>=12?"":"disabled"}>12 FB</button></div>`;
+    return `<div class="act" style="cursor:default" data-icon="${{rod:"🎣",flyrod:"🪶",reel:"⚙️",kit:"🎒"}[g.type]||"🎣"}"><span>${g.name} <small style="display:inline;color:${GRADES[g.grade]}">${g.grade}</small><small>${g.desc}${gearStats(g)}</small></span>${run.inv.gear[id]?'<em>Owned</em>':`<button class="iconbtn" data-bg="${id}" type="button" ${B>=g.price?"":"disabled"}>${g.price} Kb</button>`}</div>`;}).join("");
+  if(tab==="bait")body+=`<div class="act" style="cursor:default"><span>Trap or pot<small>Crayfish traps inland, crab and lobster pots on the coast. Needs fishing level 20. You have ${run.inv.pots}</small></span><button class="iconbtn" data-bp="1" type="button" ${B>=12?"":"disabled"}>12 Kb</button></div>`;
   if(tab==="hunt")body=`<p class="note">Hunting level ${skLv("hunt")}. Tracking starts at level 5, and the bow only helps from level 10.</p>
-    <div class="act" style="cursor:default"><span>Snares · ×3<small>Set them at camp and check back after a few hours. You have ${run.inv.snares}</small></span><button class="iconbtn" data-bh="snares" type="button" ${B>=6?"":"disabled"}>6 FB</button></div>
-    <div class="act" style="cursor:default"><span>Arrows · ×6<small>A miss can cost you one. You have ${run.inv.arrows}</small></span><button class="iconbtn" data-bh="arrows" type="button" ${B>=8?"":"disabled"}>8 FB</button></div>
-    <div class="act" style="cursor:default"><span>${GEAR.bow.name} <small style="display:inline;color:${GRADES.Good}">Good</small><small>${GEAR.bow.desc}</small></span>${run.inv.gear.bow?'<em>Owned</em>':`<button class="iconbtn" data-bh="bow" type="button" ${B>=60?"":"disabled"}>60 FB</button>`}</div>`;
+    <div class="act" style="cursor:default"><span>Snares · ×3<small>Set them at camp and check back after a few hours. You have ${run.inv.snares}</small></span><button class="iconbtn" data-bh="snares" type="button" ${B>=6?"":"disabled"}>6 Kb</button></div>
+    <div class="act" style="cursor:default"><span>Arrows · ×6<small>A miss can cost you one. You have ${run.inv.arrows}</small></span><button class="iconbtn" data-bh="arrows" type="button" ${B>=8?"":"disabled"}>8 Kb</button></div>
+    <div class="act" style="cursor:default"><span>${GEAR.bow.name} <small style="display:inline;color:${GRADES.Good}">Good</small><small>${GEAR.bow.desc}</small></span>${run.inv.gear.bow?'<em>Owned</em>':`<button class="iconbtn" data-bh="bow" type="button" ${B>=60?"":"disabled"}>60 Kb</button>`}</div>`;
   if(tab==="kitchen")body=`<p class="note">Cooking level ${skLv("cook")}. Salting starts at level 15, smoking at 25 and grilling at 30.</p>
-    <div class="act" style="cursor:default"><span>Bandages · ×3<small>Dress a wound so it heals faster, or strap a sprained ankle. You have ${run.inv.bandages}</small></span><button class="iconbtn" data-bk="bandages" type="button" ${B>=6?"":"disabled"}>6 FB</button></div>
-    <div class="act" style="cursor:default"><span>Salt · ×4<small>One portion salts one fish. You have ${run.inv.salt}</small></span><button class="iconbtn" data-bk="salt" type="button" ${B>=5?"":"disabled"}>5 FB</button></div>
-    ${["bignet","smoker","bbq"].map(id=>`<div class="act" style="cursor:default"><span>${GEAR[id].name} <small style="display:inline;color:${GRADES[GEAR[id].grade]}">${GEAR[id].grade}</small><small>${GEAR[id].desc}</small></span>${run.inv.gear[id]?'<em>Owned</em>':`<button class="iconbtn" data-bk="${id}" type="button" ${B>=GEAR[id].price?"":"disabled"}>${GEAR[id].price} FB</button>`}</div>`).join("")}`;
-  showOverlay(`<h2>Tackle shop · ${town().n}</h2><p class="note"><b style="color:var(--brass)">${B} Fish Bucks</b></p>
+    <div class="act" style="cursor:default"><span>Bandages · ×3<small>Dress a wound so it heals faster, or strap a sprained ankle. You have ${run.inv.bandages}</small></span><button class="iconbtn" data-bk="bandages" type="button" ${B>=6?"":"disabled"}>6 Kb</button></div>
+    <div class="act" style="cursor:default"><span>Salt · ×4<small>One portion salts one fish. You have ${run.inv.salt}</small></span><button class="iconbtn" data-bk="salt" type="button" ${B>=5?"":"disabled"}>5 Kb</button></div>
+    ${["bignet","smoker","bbq"].map(id=>`<div class="act" style="cursor:default"><span>${GEAR[id].name} <small style="display:inline;color:${GRADES[GEAR[id].grade]}">${GEAR[id].grade}</small><small>${GEAR[id].desc}</small></span>${run.inv.gear[id]?'<em>Owned</em>':`<button class="iconbtn" data-bk="${id}" type="button" ${B>=GEAR[id].price?"":"disabled"}>${GEAR[id].price} Kb</button>`}</div>`).join("")}`;
+  showOverlay(`<h2>Tackle shop · ${town().n}</h2><p class="note"><b style="color:var(--brass)"><i class="kb"></i>${B} K-Buks</b></p>
   <div class="controls" style="flex-wrap:wrap">${tabs.map(([k,n])=>`<button class="iconbtn" data-tab="${k}" type="button" style="flex:1;${k===tab?"border-color:var(--brass);color:var(--brass)":""}">${n}</button>`).join("")}</div>
   <div class="acts as-cards" data-ico="${{bait:"🪱",lures:"🪝",lines:"🧵",gear:"🎣",hunt:"🏹",kitchen:"🏕️"}[tab]}">${body}</div>
   <div class="controls"><button class="big ghost" id="shBack" type="button" style="flex:1">Back</button></div>`);
@@ -3005,7 +3007,7 @@ function kitScreen(onBack){
   const lures=Object.entries(run.inv.lures).filter(([,n])=>n>0).map(([b,n])=>`${b} ${n}`).join(" · ")||"None";
   const lines=Object.keys(run.inv.lines).map(k=>LINES[k].short).join(", ");
   const kit=Object.keys(run.inv.gear).filter(id=>GEAR[id].type==="kit").map(id=>`<div class="act" style="cursor:default"><span>${GEAR[id].name}<small>${GEAR[id].desc}</small></span></div>`).join("");
-  showOverlay(`<h2>Kit</h2><p class="note"><b style="color:var(--brass)">${run.bucks} Fish Bucks</b></p>
+  showOverlay(`<h2>Kit</h2><p class="note"><b style="color:var(--brass)"><i class="kb"></i>${run.bucks} K-Buks</b></p>
   <h3>Vehicle</h3><div class="acts"><div class="act" style="cursor:default" data-icon="🚗"><span>${veh().n}${run.car.cool&&!veh().fridge?" with a cool box":""}<small>${veh().desc} Storage ${netLabel()} in all.</small></span></div></div>
   <h3>Tackle</h3><div class="acts as-cards">${slot("Rod","rod","rod")}${slot("Fly rod","fly","flyrod")}${slot("Reel","reel","reel")}</div>
   <h3>Bag</h3><div class="tiles bagtiles">${[["🪱","Bait",Object.values(run.inv.bait).reduce((a,b)=>a+b,0),bait],["🪝","Lures and flies",Object.values(run.inv.lures).reduce((a,b)=>a+b,0),lures],["🧵","Line",Object.keys(run.inv.lines).length,lines],
@@ -3028,9 +3030,9 @@ function tavernMenu(view){
   const head=view==="rest"?`${pubSceneHtml()}<span class="tag">${T.n}</span><h2>${T.inn}</h2>`:`<div class="innpic" style="background-image:url('art/inns/${t}.jpg');background-position:${t==="tavern"?"12% 40%":"center 35%"}" role="img" aria-label="${T.inn}"></div><span class="tag">${T.n}</span><h2>${T.inn}</h2>`;
   let body;
   if(view==="rest"){G.inside=true;body=`<h3>Rest</h3><div class="acts as-tiles">
-    <button class="act" id="tStay" type="button" ${run.bucks>=ROOM?"":"disabled"}><span>Stay the night · ${ROOM} FB<small>Full rest, water skins refilled, illness treated, wounds dressed and injuries well on the mend. <b>Saves your game.</b></small></span><em>to 07:00</em></button>
+    <button class="act" id="tStay" type="button" ${run.bucks>=ROOM?"":"disabled"}><span>Stay the night · ${ROOM} Kb<small>Full rest, water skins refilled, illness treated, wounds dressed and injuries well on the mend. <b>Saves your game.</b></small></span><em>to 07:00</em></button>
     <button class="act" id="tBarn" type="button"><span>Sleep in the stable · free<small>A save and a roof, but a cold, rough night. Doesn't treat illness.</small></span><em>to 07:00</em></button>
-    <button class="act" id="tMeal" type="button" ${run.bucks>=MEAL?"":"disabled"}><span>Hot meal by the fire · ${MEAL} FB<small>Fills you up and warms you through.</small></span><em>30 min</em></button>
+    <button class="act" id="tMeal" type="button" ${run.bucks>=MEAL?"":"disabled"}><span>Hot meal by the fire · ${MEAL} Kb<small>Fills you up and warms you through.</small></span><em>30 min</em></button>
   </div>`;}
   else if(view==="travel")body=`<h3>Travel</h3><div class="acts as-tiles">${travelButtons("go")}</div>`;
   else body=`<p class="note">${clock(run.min)}, day ${run.day}. ${T.blurb}</p>
@@ -3051,7 +3053,7 @@ function tavernMenu(view){
   </div>
   <button class="act" data-tile="travel" type="button" style="margin-top:8px"><span>🗺️ Travel<small>The map, the fishing spots and the other towns.</small></span></button>
   <p class="note">${T.n} ${wantText(T)}. ${repName(repOf(t))} here.</p>`;
-  showOverlay(`${head}<p class="note"><b style="color:var(--brass)">${run.bucks} Fish Bucks</b> in your pocket.</p>${body}
+  showOverlay(`${head}<p class="note"><b style="color:var(--brass)"><i class="kb"></i>${run.bucks} K-Buks</b> in your pocket.</p>${body}
   <div class="controls">${view?`<button class="big ghost" id="tBack" type="button" style="flex:1">Back</button>`:`<button class="big ghost" id="tKit" type="button" style="flex:1">Kit</button><button class="big ghost" id="tLog" type="button" style="flex:1">Log</button><button class="big ghost" id="tMenu" type="button" style="flex:1">Menu</button>`}</div>`);
   $("#tBack").onclick=()=>tavernMenu();if(view==="rest")startPubScene();
   $("#tKit").onclick=()=>kitScreen(tavernMenu);$("#tLog").onclick=()=>logBook(tavernMenu);$("#tMenu").onclick=pauseMenu;
@@ -3333,7 +3335,7 @@ function howTo(onBack){
   <h3>Motion casting</h3><p>Turn it on in Settings and a Hold to cast button appears. Hold it, swing the phone back over your shoulder, then flick it forward and let go. The faster the flick, the further it goes; let go just as the flick peaks for a clean cast; tilt the phone left or right to aim. Use Practise in Settings to see your power and timing and set full power to suit your wrist. Hold on tight!</p>
   <h3>Tilt</h3><p>Prefer to steer with the phone? Turn on tilt controls in Settings, hold the phone how you like and tap Calibrate. In a fight, tilting left and right moves the rod instead of dragging.</p>
   <h3>The fight</h3><p>Fish fight longer than they used to and recover if you let the line go slack. When one <b>bolts away from you</b>, the line jolts tight: stop reeling and move the rod with it, then get back to work when it slows. Hold Reel to bring it in; let go to let it run. Drag left and right to move the rod: with a run eases tension, against it tires the fish. Too much tension snaps the line; too little and the hook slips. Net it when it's close and tired.</p>
-  <h3>Towns and trade</h3><p>Sell your catch in town for Fish Bucks. Bigger, fresher, better-starred fish pay more. Each village wants something different, like rock, paper, scissors: Willowmere (riverside) pays well for lake fish, Thornmere (lakeside) for sea fish and Saltwick (seaside) for river fish. Each pays less for its own kind. Kingsbridge, the city, pays a fair price for everything, 50% more for rare fish and 25% more for dishes. Regional dishes sell for 30% more away from home. Open the map to see how far everything is. Sell too many of one kind and the price drops for a while. Spend your bucks on bait, lures, line, rods, reels and kit. The shop's gear changes every day.</p><h3>Requests, news and storage</h3><p>Every inn has a request board with new orders every two days. Take on up to three, beat the deadline and get paid, sometimes with a recipe or gear on top. Each town remembers you: good standing means better prices and better orders, and missed deadlines cost you. Other towns' prices are hidden, so read the Kingsbridge Courier or buy a round at the bar to hear what's paying where, when the festivals are on, and where rare fish have been seen. Seasonal fish sell for less in season and more out of it. Your keep net holds 12 slots, and bigger fish take more. Rent a locker at any inn to store fish there, but it stays in that town. Your vehicle's boot adds slots too. Kingsbridge Motors in the city sells cool boxes, a fishing van and a campervan you can sleep in safely anywhere.</p><h3>Boats</h3><p>Boats leave from Saltwick harbour. From fishing level 25 you can hire Jory's boat for six hours in Saltwick Bay, and from 30 out to the Marguerite wreck. From 40 Jory goes out to the Kettle Deeps. From 35 you can buy your own cobble, and from 40 an offshore cruiser that reaches the deeps and has a cabin to sleep in. In the deeps, fish are hauled up from the bottom: tap Pump to lift, then hold Reel as the rod drops. Big game (blue shark, halibut, bluefin tuna) bites from fishing level 45. There's no fire or fresh water at sea, so eat and drink first, and bring sea bait and strong line.</p>
+  <h3>Towns and trade</h3><p>Sell your catch in town for K-Buks. Bigger, fresher, better-starred fish pay more. Each village wants something different, like rock, paper, scissors: Willowmere (riverside) pays well for lake fish, Thornmere (lakeside) for sea fish and Saltwick (seaside) for river fish. Each pays less for its own kind. Kingsbridge, the city, pays a fair price for everything, 50% more for rare fish and 25% more for dishes. Regional dishes sell for 30% more away from home. Open the map to see how far everything is. Sell too many of one kind and the price drops for a while. Spend your bucks on bait, lures, line, rods, reels and kit. The shop's gear changes every day.</p><h3>Requests, news and storage</h3><p>Every inn has a request board with new orders every two days. Take on up to three, beat the deadline and get paid, sometimes with a recipe or gear on top. Each town remembers you: good standing means better prices and better orders, and missed deadlines cost you. Other towns' prices are hidden, so read the Kingsbridge Courier or buy a round at the bar to hear what's paying where, when the festivals are on, and where rare fish have been seen. Seasonal fish sell for less in season and more out of it. Your keep net holds 12 slots, and bigger fish take more. Rent a locker at any inn to store fish there, but it stays in that town. Your vehicle's boot adds slots too. Kingsbridge Motors in the city sells cool boxes, a fishing van and a campervan you can sleep in safely anywhere.</p><h3>Boats</h3><p>Boats leave from Saltwick harbour. From fishing level 25 you can hire Jory's boat for six hours in Saltwick Bay, and from 30 out to the Marguerite wreck. From 40 Jory goes out to the Kettle Deeps. From 35 you can buy your own cobble, and from 40 an offshore cruiser that reaches the deeps and has a cabin to sleep in. In the deeps, fish are hauled up from the bottom: tap Pump to lift, then hold Reel as the rod drops. Big game (blue shark, halibut, bluefin tuna) bites from fishing level 45. There's no fire or fresh water at sea, so eat and drink first, and bring sea bait and strong line.</p>
   <h3>Reading the float</h3><p>Fish don't all bite the same. The float can dip, shake, bob or slide, and some fish fake it with a dip that nearly goes under and pops back up. Strike on any of those and you'll spook it. Strike when it goes under, slides away and sinks, or lifts and lies flat on the surface: tench and bream often lift the bait instead of pulling it down.</p>
   <h3>Weather</h3><p>Rain, wind and fog change what bites. Wind drifts your float and fly, catches the line in gusts during a fight and chills you; bass love a blow, fly fishing doesn't. Fog brings out the predators, pike and zander especially, and makes the float harder to see. Rain makes the reel slippery.</p>
   <h3>Staying alive</h3><p>Watch food, warmth, energy, health and water. Light fires, cook your catch and boil water at camp. Only a night at the Willowmere Arms saves your game.</p>
@@ -3465,7 +3467,7 @@ window.kgBuild=VERSION;window.kgBeforeUpdate=()=>{try{if(run)suspend()}catch(_){
 // Kralnu Games update check. When you push an update, change the game's version
 // AND version.json to the same new value; players then get a "new version" notice.
 (function(){
-  var NAME="Tight Lines",BUILD="0.12.1",CACHES=["tightlines-"],CHECK=true;
+  var NAME="Tight Lines",BUILD="0.40.0",CACHES=["tightlines-"],CHECK=true;
   var path=location.pathname,dir=path.replace(/[^/]*$/,''),last=0,bar=null,busy=false;
   if(/^\?v=\d+$/.test(location.search)){try{history.replaceState(history.state,'',path+location.hash)}catch(e){}}
   function build(){return String(window.kgBuild!=null?window.kgBuild:BUILD)}
