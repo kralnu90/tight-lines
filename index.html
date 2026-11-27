@@ -371,8 +371,9 @@ function diff(){return DIFFS[(run&&run.diff)||"medium"]||DIFFS.medium;}
 const GRADES={Basic:"var(--muted)",Good:"var(--safe)",Fine:"#7fb3e0",Master:"var(--brass)"};
 const xpToNext=L=>Math.round(50*Math.pow(L,1.6)/10)*10;
 const SEASONS=["Spring","Summer","Autumn","Winter"];
-const VERSION="0.43.2";
+const VERSION="0.44.0";
 const CHANGELOG=[
+  {v: "0.44", date: "27 Nov 2026", title: "Sound, credits and a tidier menu", items: ["Tight Lines has sound! The cast whooshes and the reel zings, the float plops in, nibbles plip and a fish taking the bait bloops", "In a fight the reel ticks faster as the tension builds, the drag screams when a fish takes line, the line creaks when it's close to snapping and jumping fish splash", "Each place sounds like itself: the river runs, the lake laps, waves roll in at the coast and the boat creaks. Birds by day, gulls by the sea, crickets and owls at night, rain and wind with the weather, and a crackling campfire", "The inn has a doorbell, a crackling fire and the murmur of the bar. Sales ring up with a coin chime", "Effects and ambience volumes in Settings (Sound and look)", "The title screen is tidier: How to play, What's new, Credits, Review, Support and Get latest version now live under More", "New Credits, Review and Support screens"]},
   {v: "0.43.2", date: "27 Nov 2026", title: "Time to settle in", items: ["No more instant snaps: for the first few seconds of a fight the line can't break and the pressure builds up gradually, so you can get your bearings", "A strike that leaves the phone tipped back no longer shoves the rod straight up into a snap", "The line now has to be overloaded for a little longer before it breaks, so the red warning gives you time to ease off"]},
   {v: "0.43.1", date: "27 Nov 2026", title: "A bit less stamina", items: ["Fish stamina eased back: now about 10% more than before 0.42.1 instead of 25%"]},
   {v: "0.43", date: "27 Nov 2026", title: "Easier on the hands", items: ["With tilt controls on, press and hold anywhere on the screen to reel (or retrieve a lure). No more stretching for the Reel button", "The edges of the screen now glow on the side the fish is heading: gold when it's running, red when it bolts", "A soft blue glow at the top means raise the rod (the line's going slack); at the bottom means dip it (it's jumping, bolting or the line's about to go). It fades once your rod is where it should be"]},
@@ -405,6 +406,101 @@ let save={settings:{sens:1,debug:false,strict:1,unlockAll:false}};
 try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);save.settings=Object.assign(save.settings,s.settings||{});
   if(s.tuneV!==4){save.settings.unlockAll=false;}}}catch(e){}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify({settings:save.settings,tuneV:4}));}catch(e){}}
+/* ---------- Sound: everything is synthesised with Web Audio, so it works offline with no sound files ----------
+   Two volumes in Settings: Effects (casts, reel, splashes, coins) and Ambience (water, birds, weather, the inn).
+   SND.tick(dt) runs every frame: it keeps the ambience matched to where you are and plays the fight's reel, drag and creaks. */
+const SND=(()=>{
+  let ac=null,fx=null,amb=null,noise=null,brown=null,beds={},t=0,lastScene="",wasState="",lastAir=0;
+  const ev={bird:2,cricket:0,crack:0,gull:5,owl:20,creakBoat:8,reel:0,drag:0,creak:0,murmur:0,lap:0};
+  const vol=k=>{const v=save.settings[k];return v==null?(k==="sfxVol"?0.8:0.6):v;};
+  function mkNoise(sec,br){const n=ac.sampleRate*sec,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);let l=0;
+    for(let i=0;i<n;i++){const w=Math.random()*2-1;if(br){l=(l+0.02*w)/1.02;d[i]=l*3.5;}else d[i]=w;}return b;}
+  function bed(name,buf,type,freq,q){const s=ac.createBufferSource();s.buffer=buf;s.loop=true;s.loopStart=Math.random();
+    const f=ac.createBiquadFilter();f.type=type;f.frequency.value=freq;if(q)f.Q.value=q;const g=ac.createGain();g.gain.value=0;
+    s.connect(f);f.connect(g);g.connect(amb);s.start(0,Math.random()*1.5);beds[name]={f,g};}
+  function init(){if(ac)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    try{ac=new C();}catch(_){ac=null;return;}
+    fx=ac.createGain();amb=ac.createGain();fx.connect(ac.destination);amb.connect(ac.destination);setVols();
+    noise=mkNoise(2,false);brown=mkNoise(4,true);
+    bed("water",brown,"lowpass",600);bed("waves",brown,"lowpass",900);bed("wind",noise,"bandpass",500,0.7);
+    bed("rain",noise,"highpass",1800);bed("murmur",brown,"bandpass",420,0.9);}
+  function unlock(){init();if(ac&&ac.state==="suspended")ac.resume().catch(()=>{});}
+  ["pointerdown","keydown","touchstart"].forEach(e=>window.addEventListener(e,unlock,{capture:true,passive:true}));
+  document.addEventListener("visibilitychange",()=>{if(!ac)return;if(document.hidden)ac.suspend().catch(()=>{});else ac.resume().catch(()=>{});});
+  function setVols(){if(!ac)return;fx.gain.value=vol("sfxVol");amb.gain.value=vol("ambVol")*0.9;}
+  const now=()=>ac.currentTime;
+  const ok=()=>ac&&ac.state==="running"&&vol("sfxVol")>0;
+  // building blocks
+  function burst(dur,type,freq,q,peak,when,to){const s=ac.createBufferSource();s.buffer=noise;const f=ac.createBiquadFilter();f.type=type;f.frequency.value=freq;if(q)f.Q.value=q;
+    const g=ac.createGain(),w=now()+(when||0);g.gain.setValueAtTime(0.0001,w);g.gain.exponentialRampToValueAtTime(peak,w+Math.min(0.01,dur/4));g.gain.exponentialRampToValueAtTime(0.0001,w+dur);
+    if(to)f.frequency.exponentialRampToValueAtTime(to,w+dur);s.connect(f);f.connect(g);g.connect(fx);s.start(w,Math.random()*1.5);s.stop(w+dur+0.05);}
+  function tone(freq,dur,type,peak,when,to,dest){const o=ac.createOscillator();o.type=type||"sine";const g=ac.createGain(),w=now()+(when||0);o.frequency.setValueAtTime(freq,w);
+    if(to)o.frequency.exponentialRampToValueAtTime(to,w+dur);g.gain.setValueAtTime(0.0001,w);g.gain.exponentialRampToValueAtTime(peak,w+0.008);g.gain.exponentialRampToValueAtTime(0.0001,w+dur);
+    o.connect(g);g.connect(dest||fx);o.start(w);o.stop(w+dur+0.05);}
+  function ambBurst(dur,type,freq,q,peak,when,to){const s=ac.createBufferSource();s.buffer=noise;const f=ac.createBiquadFilter();f.type=type;f.frequency.value=freq;if(q)f.Q.value=q;
+    const g=ac.createGain(),w=now()+(when||0);g.gain.setValueAtTime(0.0001,w);g.gain.exponentialRampToValueAtTime(peak,w+0.004);g.gain.exponentialRampToValueAtTime(0.0001,w+dur);
+    if(to)f.frequency.exponentialRampToValueAtTime(to,w+dur);s.connect(f);f.connect(g);g.connect(amb);s.start(w,Math.random()*1.5);s.stop(w+dur+0.05);}
+  const click=(f,p)=>burst(0.018,"bandpass",f,6,p);
+  // one-shot effects
+  const S={
+    tap(){if(!ok())return;tone(900,0.04,"triangle",0.04);},
+    cast(p){if(!ok())return;burst(0.35,"bandpass",500,1.2,0.25,0,2600);for(let i=0;i<10+p*14;i++)click(3200-i*40,0.06*(1-i/30),i*0.03);},
+    plop(d){if(!ok())return;const k=1-clamp(d/60,0,0.8);tone(520,0.12,"sine",0.18*k,0,140);burst(0.18,"lowpass",900,0,0.22*k,0.01);},
+    plip(){if(!ok())return;tone(700,0.07,"sine",0.06,0,260);},
+    take(){if(!ok())return;tone(260,0.18,"sine",0.22,0,90);burst(0.25,"lowpass",700,0,0.25,0.02);},
+    hook(){if(!ok())return;tone(120,0.16,"sine",0.35,0,60);burst(0.35,"bandpass",1200,0.8,0.3,0.03,500);for(let i=0;i<8;i++)click(2600,0.07,0.05+i*0.022);},
+    splash(){if(!ok())return;burst(0.5,"bandpass",1400,0.6,0.35,0,400);burst(0.3,"lowpass",500,0,0.25,0.12);},
+    snap(){if(!ok())return;burst(0.06,"highpass",3000,0,0.6);tone(1400,0.35,"triangle",0.12,0.01,300);},
+    lose(){if(!ok())return;tone(330,0.25,"sine",0.12,0,180);tone(220,0.35,"sine",0.1,0.18,130);},
+    catch(){if(!ok())return;burst(0.4,"bandpass",1000,0.7,0.3,0,350);[659,880,1175].forEach((f,i)=>tone(f,0.5,"sine",0.12,0.25+i*0.1));},
+    coin(){if(!ok())return;tone(1568,0.25,"square",0.05,0);tone(2093,0.4,"square",0.05,0.07);tone(2637,0.5,"sine",0.06,0.07);},
+    fire(){if(!ok())return;burst(0.6,"bandpass",300,0.7,0.3,0,1200);for(let i=0;i<6;i++)burst(0.03,"highpass",2000+Math.random()*2000,0,0.18,0.3+Math.random()*0.8);},
+    bell(){if(!ok())return;[1320,1980].forEach((f,i)=>{tone(f,1.1,"sine",0.07,i*0.012);tone(f*2.76,0.5,"sine",0.02,i*0.012);});}
+  };
+  // ambience chirps (on the ambience volume)
+  function bird(){const b=2200+Math.random()*1800,n=2+(Math.random()*4|0);for(let i=0;i<n;i++)tone(b*(0.9+Math.random()*0.25),0.08,"sine",0.05,i*0.11,b*(1.15+Math.random()*0.3),amb);}
+  function gull(){const b=900+Math.random()*300;for(let i=0;i<3;i++)tone(b,0.28,"sawtooth",0.018,i*0.32,b*0.7,amb);}
+  function cricket(){const f=4200+Math.random()*600;for(let i=0;i<4;i++)tone(f,0.025,"sine",0.025,i*0.045,0,amb);}
+  function owl(){tone(420,0.35,"sine",0.05,0,380,amb);tone(400,0.7,"sine",0.05,0.55,340,amb);}
+  function crackle(){ambBurst(0.025+Math.random()*0.03,"highpass",1500+Math.random()*3000,0,0.08+Math.random()*0.1);}
+  function creakBoat(){const s=ac.createOscillator();s.type="sawtooth";const f=ac.createBiquadFilter();f.type="bandpass";f.frequency.value=700;f.Q.value=8;const g=ac.createGain(),w=now();
+    s.frequency.setValueAtTime(70,w);s.frequency.linearRampToValueAtTime(95,w+0.6);g.gain.setValueAtTime(0.0001,w);g.gain.exponentialRampToValueAtTime(0.03,w+0.1);g.gain.exponentialRampToValueAtTime(0.0001,w+0.7);
+    s.connect(f);f.connect(g);g.connect(amb);s.start(w);s.stop(w+0.75);}
+  function setBed(n,v,f){const b=beds[n];if(!b)return;b.g.gain.setTargetAtTime(v,now(),0.6);if(f)b.f.frequency.setTargetAtTime(f,now(),0.6);}
+  function scene(){if(!run||G.state==="menu"||G.state==="dead")return "title";if(G.state==="tavern")return "inn";if(G.state==="home")return "home";return "spot";}
+  function tick(dt){if(!ac||ac.state!=="running")return;t+=dt;
+    const sc=scene(),c=run?conds():{time:"Day",weather:"Clear"},sp=sc==="spot"?spot():SPOTS.river,night=c.time==="Night",dawn=c.time==="Dawn"||c.time==="Dusk";
+    if(G.state==="tavern"&&wasState!=="tavern"&&wasState!=="")S.bell();wasState=G.state;
+    // beds
+    const outside=sc!=="inn",rain=c.weather==="Rain",wind=c.weather==="Windy";
+    let water=0,wf=600,waves=0;
+    if(sc==="spot"){if(sp.water==="River"){water=0.32;wf=1100;}else if(sp.water==="Lake"){water=0.16;wf=520;}else{waves=(sp.boat?0.5:0.42)*(0.35+0.65*Math.pow(0.5+0.5*Math.sin(t*2*Math.PI/7.5),2));water=0.08;wf=700;}}
+    else if(sc==="title"){water=0.2;wf=900;}else if(sc==="home"){water=0.05;wf=500;}
+    setBed("water",water,wf+Math.sin(t*0.7)*80);setBed("waves",waves,600+600*waves);
+    setBed("wind",wind&&outside?0.22:outside?0.03:0,380+220*Math.sin(t*0.4)+120*Math.sin(t*1.3));
+    setBed("rain",rain?(outside?0.2:0.05):0);setBed("murmur",sc==="inn"?0.16+0.06*Math.sin(t*0.9)*Math.sin(t*2.3):0);
+    // wildlife and fire
+    const r=()=>Math.random();
+    if(outside&&!rain){
+      if(!night&&!(sc==="spot"&&sp.boat)){ev.bird-=dt;if(ev.bird<0){bird();ev.bird=(dawn?1.5:3.5)+r()*(dawn?3:7);}}
+      if(!night&&sp.salt&&sc==="spot"){ev.gull-=dt;if(ev.gull<0){gull();ev.gull=6+r()*12;}}
+      if(night&&!(sc==="spot"&&sp.salt)){ev.cricket-=dt;if(ev.cricket<0){cricket();ev.cricket=0.4+r()*1.2;}ev.owl-=dt;if(ev.owl<0){owl();ev.owl=25+r()*40;}}}
+    if(sc==="spot"&&sp.boat){ev.creakBoat-=dt;if(ev.creakBoat<0){creakBoat();ev.creakBoat=4+r()*8;}}
+    const fire=sc==="inn"||(run&&run.fire>0&&(sc==="home"||(sc==="spot"&&!sp.boat)));
+    if(fire){ev.crack-=dt;if(ev.crack<0){crackle();ev.crack=0.08+r()*(sc==="inn"?0.5:0.35);}}
+    // the fight: reel ratchet, drag screaming as line goes out, line creaking under tension, a splash when it jumps
+    if(vol("sfxVol")>0){
+      const F=G.state==="fight"?G.fish:null;
+      const reeling=G.reeling&&(G.state==="fight"||(G.state==="waiting"&&G.float&&G.float.method==="Spinning"));
+      if(reeling){ev.reel-=dt;if(ev.reel<0){click(2400+(F?F.T*900:0),0.05+(F?F.T*0.04:0));ev.reel=1/(14+(F?F.T*10:0));}}
+      if(F){
+        if(F.vd>1.2){ev.drag-=dt;if(ev.drag<0){click(3600,0.04+Math.min(0.06,F.vd*0.01));ev.drag=1/Math.min(55,18+F.vd*6);}}
+        if(F.T>0.82){ev.creak-=dt;if(ev.creak<0){const k=clamp((F.T-0.82)/0.25,0,1);tone(160+k*140,0.12,"sawtooth",0.015+0.04*k,0,120+k*100);ev.creak=0.35-0.22*k;}}
+        if(F.air>0.05&&lastAir<=0.05)S.splash();lastAir=F.air;}else lastAir=0;}
+  }
+  return Object.assign(S,{tick,setVols,unlock});
+})();
+document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest(".tile,.menu button,.acts button,.act");if(b&&!b.disabled)SND.tap();},true);
 
 let run=null;
 function levelInfo(xp){let L=1,acc=0;while(L<50&&xp>=acc+xpToNext(L)){acc+=xpToNext(L);L++;}return {L,into:xp-acc,need:L<50?xpToNext(L):0};}
@@ -621,7 +717,7 @@ function toReady(msg,warn){
 function rodFor(m){if(!run)return GEAR.willow;return GEAR[m==="Fly"?run.equip.fly:run.equip.rod]||GEAR.willow;}
 function reelNow(){return run?GEAR[run.equip.reel]||GEAR.tin:GEAR.tin;}
 function castRange(m){const b={Float:[6,24],Ledger:[10,28],Spinning:[8,26],Fly:[4,14]}[m];return [b[0],b[1]+rodFor(m).cast];}
-function startCast(q,power,aim){
+function startCast(q,power,aim){SND.cast(power);
   const cb=conds().bait;
   if(run&&!have(cb)){toast(`You're out of ${cb.toLowerCase()}. Restock at a tackle shop in town.`,true,2400);return;}
   if(run&&LURES[cb]===undefined){run.inv.bait[cb]--;}
@@ -651,7 +747,7 @@ function floatPlan(f,start,method){
   if(takeType==="sail"){const d=rand(.7,1.4);moves.push({t0:t,dur:d,type:"slide",amp:1,dir:Math.random()<.5?-1:1});t+=d;}
   return {moves,take:t,takeType};}
 function landFloat(){
-  const c=G.cast;const s=toScreen(c.D,c.aim);
+  const c=G.cast;const s=toScreen(c.D,c.aim);SND.plop(c.D);
   G.ripples.push({x:s.x,y:s.y,r:2,a:0.9,sc:s.scale});
   const q=c.q;let wait=rand(2.5,7)*(1.35-0.6*q)*(q<0.35?1.5:1);
   if(c.method==="Spinning")wait=rand(1.5,6)*(1.25-0.5*q);
@@ -678,6 +774,7 @@ function hook(f){
   if(G.float&&G.float.serpent&&serpentHook())return;
   tut("hook");
   if(save.settings.motionStrike&&navigator.vibrate)try{navigator.vibrate(60);}catch(_){}
+  SND.hook();
   if(spot().deep&&odinOn()&&Math.random()<0.1){lose("You feel a tremor down the line... it snaps, and somewhere far below the Serpent laughs");return;}
   const r=Math.random();const w=f.min+(f.max-f.min)*Math.pow(r,2);const s=(w-f.min)/(f.max-f.min);
   const fl=G.float;const side=spot().snagSide;
@@ -705,6 +802,7 @@ function nextMode(F){
   F.mode="rest";F.modeT=rand(0.6,1.6);F.modePull=0.25;
 }
 function lose(msg){
+  if(/snap|broke/i.test(msg))SND.snap();else SND.lose();
   setTimeout(()=>tut("lost"),0);
   const f=G.fish&&G.fish.f;const lx=Math.max(1,Math.round(12*diff().xp));if(run){run.xp+=lx;if(diff().needs&&G.state==="fight")run.needs.stam=clamp(run.needs.stam-2,0,100);}renderLevel();
   const bt=conds().bait,lures=["Spinner","Soft lure","Big lure","Feathers","Dry fly","Nymph"];
@@ -731,6 +829,7 @@ function tryNet(){
   toast("It bolted from the net! Tire it more.",true,1500);
 }
 function landed(){
+  SND.catch();
   setTimeout(()=>tut("landed"),0);
   const F=G.fish,f=F.f,c=conds();G.state="result";G.reeling=false;
   const len=Math.round(f.lenK*Math.pow(F.w,1/3));
@@ -778,7 +877,7 @@ function update(dt){
   if(G.state==="waiting"){const fl=G.float;
     if(fl.method==="Spinning"){
       if(G.reeling){fl.t+=dt;fl.D-=1.6*dt*(run&&run.needs.stam<20?0.7:1);}
-      while(fl.nibbles.length&&fl.t>=fl.nibbles[0]){fl.nibbles.shift();fl.dip=1;const s=toScreen(fl.D,fl.X);G.ripples.push({x:s.x,y:s.y,r:1,a:0.5,sc:s.scale});toast("Something's following it…",false,900);}
+      while(fl.nibbles.length&&fl.t>=fl.nibbles[0]){fl.nibbles.shift();fl.dip=1;const s=toScreen(fl.D,fl.X);G.ripples.push({x:s.x,y:s.y,r:1,a:0.5,sc:s.scale});toast("Something's following it…",false,900);SND.plip();}
       fl.dip=Math.max(0,fl.dip-dt*3);
       if(fl.t>=fl.take){hook(fl.fish);return;}
       if(fl.D<2.5)toReady("Nothing followed it in. Recast.");
@@ -789,7 +888,7 @@ function update(dt){
       if(Math.abs(fl.X)>0.97){toReady(`The wind pushed your ${fl.method==="Fly"?"fly":"float"} out of the swim. Recast.`);return;}}
     const m=fl.moves.find(o=>fl.t>=o.t0&&fl.t<o.t0+o.dur);let dy=0;
     if(m&&!fl.under){const p=(fl.t-m.t0)/m.dur;G.lastNibble=fl.t;
-      if(!m.rip){m.rip=1;const s=toScreen(fl.D,fl.X),off=fl.method==="Fly"&&m.type!=="false"?(m.dir*(m.type==="swirl"?14:8)*s.scale):0;
+      if(!m.rip){m.rip=1;SND.plip();const s=toScreen(fl.D,fl.X),off=fl.method==="Fly"&&m.type!=="false"?(m.dir*(m.type==="swirl"?14:8)*s.scale):0;
         G.ripples.push({x:s.x+off,y:s.y,r:m.type==="false"||m.type==="swirl"?2:1,a:m.type==="false"?0.9:0.5,sc:s.scale});}
       if(m.type==="dip")dy=m.amp*Math.sin(Math.PI*p);
       else if(m.type==="tremble")dy=0.12+0.14*Math.sin(fl.t*38);
@@ -798,7 +897,7 @@ function update(dt){
       else if(m.type==="slide"){fl.X+=m.dir*0.035*dt;dy=0.15;}
       else dy=0.1;}
     fl.dip=Math.max(0,dy);
-    if(!fl.under&&fl.t>=fl.take){fl.under=true;const s=toScreen(fl.D,fl.X);G.ripples.push({x:s.x,y:s.y,r:2,a:1,sc:s.scale});
+    if(!fl.under&&fl.t>=fl.take){fl.under=true;SND.take();const s=toScreen(fl.D,fl.X);G.ripples.push({x:s.x,y:s.y,r:2,a:1,sc:s.scale});
       if(fl.method==="Fly")G.ripples.push({x:s.x,y:s.y,r:5,a:1,sc:s.scale});}
     if(fl.under&&fl.t-fl.take>fl.win)toReady(fl.method==="Fly"?"Too slow. It spat the fly.":"Too slow. It stole your bait.",true);
     return;}
@@ -1448,7 +1547,7 @@ function campMenu(v){
   $("#campBack").onclick=()=>campMenu(null);
   document.querySelectorAll("[data-tile]").forEach(b=>b.onclick=()=>{const t=b.dataset.tile;if(t==="kit")return kitScreen(()=>campMenu(null));campMenu(t);});
   const act=(mins,fn,opt)=>{advance(mins,opt);if(fn)fn();renderHud();if(checkDeath())return;campMenu();};
-  $("#aFire").onclick=()=>act(30,()=>{run.fire=Math.min(run.fire+180,480);tut("fire");toast(fire?"You stack on more wood.":"The fire crackles into life.");});
+  $("#aFire").onclick=()=>act(30,()=>{SND.fire();run.fire=Math.min(run.fire+180,480);tut("fire");toast(fire?"You stack on more wood.":"The fire crackles into life.");});
   if($("#aStove"))$("#aStove").onclick=()=>act(5,()=>{run.fire=Math.max(run.fire,120);tut("fire");toast("The stove pops alight and the heater ticks on.");});
   $("#aRest").onclick=()=>{advance(60,{rest:true,camper:camperHere()});renderHud();if(checkDeath())return;if(!maybeEvent("camp",0.12,campMenu))campMenu();};
   $("#aSleep").onclick=()=>{const cv=camperHere(),m=run.min>=18*60?(1440-run.min)+360:360-run.min,half=Math.floor(m/2);
@@ -2729,7 +2828,7 @@ function homeMenu(view){
   document.querySelectorAll("[data-smoke]").forEach(b=>b.onclick=()=>{const k=run.keep[+b.dataset.smoke];if(!k)return;const n=prepRoll(k);k.form="smoked";k.made=absMin();advance(120);const g=gainSk("cook",20+Math.round(k.w*3));renderHud();toast(`${n}Smoked in the smokehouse. +${g} cooking XP`,false,2400);again();});
 }
 
-/* ---------- Pub games: darts, five-card draw and higher or lower, for a few Fish Bucks ---------- */
+/* ---------- Pub games: darts, five-card draw and higher or lower, for a few K-Buks ---------- */
 const PUB_RIVAL={tavern:["Old Tom",0.16],thornmere:["Netty Briggs",0.15],saltwick:["Fisherman Pete",0.17],city:["Mr Ashdown",0.12]};
 let pubStake=5;
 function pubMenu(){
@@ -2746,7 +2845,7 @@ function pubMenu(){
     <div class="controls"><button class="big ghost" id="pgBack" type="button" style="flex:1">Back</button></div>`);
   document.querySelectorAll("[data-stake]").forEach(b=>b.onclick=()=>{pubStake=+b.dataset.stake;pubMenu();});
   startPubScene();$("#pgDarts").onclick=()=>darts();$("#pgPoker").onclick=()=>poker();$("#pgHiLo").onclick=()=>hilo();$("#pgBack").onclick=tavernMenu;}
-function pubResult(title,text,delta){run.bucks+=delta;advance(30);renderHud();
+function pubResult(title,text,delta){run.bucks+=delta;if(delta>0)SND.coin();advance(30);renderHud();
   G.inside=true;showOverlay(`<span class="tag">Pub games</span><h2>${title}</h2><p>${text}</p><p class="note">${delta>0?`+${delta}`:delta<0?`−${-delta}`:"±0"} K-Buks · you have ${run.bucks}</p>
     <div class="controls"><button class="big ghost" id="prMenu" type="button" style="flex:1">Pub games</button><button class="big strike" id="prBar" type="button" style="flex:1">Back to the bar</button></div>`);
   $("#prMenu").onclick=pubMenu;$("#prBar").onclick=tavernMenu;}
@@ -2990,7 +3089,7 @@ function flickPractice(onBack){
     $("#fpBack").onclick=onBack;};
   draw();}
 
-/* ---------- Economy: Fish Bucks, selling, shop, kit ---------- */
+/* ---------- Economy: K-Buks, selling, shop, kit ---------- */
 const ROOM=6,MEAL=3;
 function withKit(r){
   if(r.bucks===undefined)r.bucks=25;
@@ -3039,7 +3138,7 @@ function sellScreen(){
   <p class="note"><b style="color:var(--brass)"><i class="kb"></i>${run.bucks} K-Buks</b></p>
   <div class="acts">${rows||'<p class="note">Nothing to sell. Go and catch something.</p>'}</div>
   <div class="controls"><button class="big ghost" id="sBackT" type="button" style="flex:1">Back</button>${total?`<button class="big strike" id="sAll" type="button">Sell all</button>`:""}</div>`);
-  const sell=i=>{const k=run.keep[i];const q=fishPrice(k);run.bucks+=q.p;setTimeout(()=>tut("sold"),0);if(repOf(townId())<10)addRep(townId(),0.2);run.market[mkKey(k.id)]=(run.market[mkKey(k.id)]||0)+1;run.keep.splice(i,1);return q.p;};
+  const sell=i=>{const k=run.keep[i];const q=fishPrice(k);run.bucks+=q.p;SND.coin();setTimeout(()=>tut("sold"),0);if(repOf(townId())<10)addRep(townId(),0.2);run.market[mkKey(k.id)]=(run.market[mkKey(k.id)]||0)+1;run.keep.splice(i,1);return q.p;};
   document.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>{const p=sell(+b.dataset.sell);toast(`+${p} K-Buks`);renderHud();sellScreen();});
   document.querySelectorAll("[data-dump]").forEach(b=>b.onclick=()=>{run.keep.splice(+b.dataset.dump,1);sellScreen();});
   if($("#sAll"))$("#sAll").onclick=()=>{let got=0;for(let i=run.keep.length-1;i>=0;i--){if(fishPrice(run.keep[i]).p>0)got+=sell(i);}toast(`+${got} K-Buks`);renderHud();sellScreen();};
@@ -3317,24 +3416,55 @@ function titleScreen(){
     ${tileB("tmLoad","📂","Load game",store.slots.some(Boolean)?"":"disabled")}
     ${tileB("tmLb","🏆","Leaderboard")}
     ${tileB("tmMem","🕯️","Memory board")}
-    ${tileB("tmHow","❓","How to play")}
-    ${tileB("tmNews","📰","What's new")}
     ${tileB("tmSet","⚙️","Settings")}
-    ${tileB("tmUpd","🔄","Get the latest","data-get-latest")}
+    ${tileB("tmMore","☰","More")}
     ${canInstall()?tileB("tmInst","📲","Install the app"):""}
-    <a class="tile" href="https://ko-fi.com/kralnu90" target="_blank" rel="noopener" style="text-decoration:none"><span class="ti">☕</span><span class="tl">Ko-fi</span></a>
   </div>
-  <p class="note">Experimental build v${VERSION}. Saves live in this browser.</p>`,"title-card");
+  <p class="note" style="text-align:right;font-size:11px;margin-top:8px">Experimental build v${VERSION}</p>`,"title-card");
   if(sl)$("#tmCont").onclick=()=>continueSlot(li);
   $("#tmNew").onclick=()=>slotsScreen("new");
   $("#tmLoad").onclick=()=>slotsScreen("load");
   $("#tmMem").onclick=()=>memorialView(titleScreen);
   $("#tmLb").onclick=()=>leaderboard(titleScreen);
-  $("#tmHow").onclick=()=>howTo(titleScreen);
-  $("#tmNews").onclick=()=>whatsNew(titleScreen);
+  $("#tmMore").onclick=()=>moreMenu(titleScreen);
   $("#tmSet").onclick=()=>settingsScreen(titleScreen,null);
   if($("#tmInst"))$("#tmInst").onclick=installPrompt;
 }
+// More: help, news, credits, feedback, support and updates, kept off the title screen
+function moreMenu(onBack){
+  showOverlay(`<h2>More</h2>
+  <div class="tiles">
+    ${tileB("moHow","❓","How to play")}
+    ${tileB("moNews","📰","What's new")}
+    ${tileB("moCred","🎬","Credits")}
+    ${tileB("moRev","✉️","Review")}
+    ${tileB("moSup","☕","Support")}
+    ${tileB("moUpd","🔄","Get latest version","data-get-latest")}
+  </div>
+  <p class="note" style="text-align:right;font-size:11px">v${VERSION}</p>
+  <div class="controls"><button class="big ghost" id="moBack" type="button" style="flex:1">Back</button></div>`);
+  const me=()=>moreMenu(onBack);
+  $("#moHow").onclick=()=>howTo(me);$("#moNews").onclick=()=>whatsNew(me);$("#moCred").onclick=()=>credits(me);
+  $("#moRev").onclick=()=>reviewScreen(me);$("#moSup").onclick=()=>supportScreen(me);$("#moBack").onclick=onBack;}
+function credits(onBack){
+  showOverlay(`<div class="sub">Kralnu Games</div><h2>Tight Lines</h2><div class="rule"></div>
+  <p>Ideas, design and testing by Kris.<br>Built with Claude, an AI by Anthropic.</p>
+  <p class="note">Painted scenes, inn pictures and travel films supplied by Kris. All sound is synthesised in the game itself.</p>
+  <p class="note">Fonts: Alegreya SC and Alegreya Sans by Huerta Tipográfica, SIL Open Font License.</p>
+  <p class="note">kralnugames.com · hello@kralnugames.com</p>
+  <p class="note" style="font-size:11px">v${VERSION}</p>
+  <div class="controls"><button class="big ghost" id="crBack" type="button" style="flex:1">Back</button></div>`);
+  $("#crBack").onclick=onBack;}
+function reviewScreen(onBack){
+  showOverlay(`<h2>Review</h2><p>Loving it, stuck, or found a bug? Tell me what you think. Every message gets read and helps shape the game.</p>
+  <div class="menu"><a class="primary" href="mailto:hello@kralnugames.com?subject=${encodeURIComponent("Tight Lines v"+VERSION)}" style="text-decoration:none;text-align:center">Email hello@kralnugames.com</a></div>
+  <div class="controls"><button class="big ghost" id="rvBack" type="button" style="flex:1">Back</button></div>`);
+  $("#rvBack").onclick=onBack;}
+function supportScreen(onBack){
+  showOverlay(`<h2>Support</h2><p>Tight Lines is free, with no ads and nothing to buy. Enjoying the game? You can support Kralnu Games on Ko-fi.</p>
+  <div class="menu"><a class="primary" href="https://ko-fi.com/kralnu90" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">Open Ko-fi</a></div>
+  <div class="controls"><button class="big ghost" id="spBack2" type="button" style="flex:1">Back</button></div>`);
+  $("#spBack2").onclick=onBack;}
 function slotsScreen(mode){
   const rows=store.slots.map((sl,i)=>{
     if(!sl)return `<div class="slot"><b>Slot ${i+1}</b><small>Empty</small><div class="controls"><button class="big strike" data-new="${i}" type="button">New game here</button></div></div>`;
@@ -3395,13 +3525,12 @@ function pauseMenu(){
     ${tileB("pmSk","⭐","Skills")}
     ${tileB("pmMap","🗺️","Map",onBoat()?"disabled":"")}
     ${tileB("pmLb","🏆","Leaderboard")}
-    ${tileB("pmHow","❓","How to play")}
-    ${tileB("pmNews","📰","What's new")}
     ${tileB("pmSet","⚙️","Settings")}
+    ${tileB("pmMore","☰","More")}
   </div>
   <div class="menu" style="margin-top:10px"><button id="pmQuit" type="button">Quit to title<small>${isTown(run.loc)?"You'll pick up right here.":"You'll pick up right here, but only a tavern stay truly saves."}</small></button></div>`);
-  $("#pmMap").onclick=()=>mapScreen(pauseMenu);$("#pmNews").onclick=()=>whatsNew(pauseMenu);
-  $("#pmRes").onclick=back;$("#pmLb").onclick=()=>leaderboard(pauseMenu);$("#pmLog").onclick=()=>logBook(pauseMenu);$("#pmKit").onclick=()=>kitScreen(pauseMenu);$("#pmSk").onclick=()=>skillsScreen(pauseMenu);$("#pmJr").onclick=()=>journalScreen(pauseMenu);$("#pmHow").onclick=()=>howTo(pauseMenu);$("#pmSet").onclick=()=>settingsScreen(pauseMenu,null);
+  $("#pmMap").onclick=()=>mapScreen(pauseMenu);$("#pmMore").onclick=()=>moreMenu(pauseMenu);
+  $("#pmRes").onclick=back;$("#pmLb").onclick=()=>leaderboard(pauseMenu);$("#pmLog").onclick=()=>logBook(pauseMenu);$("#pmKit").onclick=()=>kitScreen(pauseMenu);$("#pmSk").onclick=()=>skillsScreen(pauseMenu);$("#pmJr").onclick=()=>journalScreen(pauseMenu);$("#pmSet").onclick=()=>settingsScreen(pauseMenu,null);
   $("#pmQuit").onclick=()=>{suspend();run=null;titleScreen();};
 }
 function logBook(onBack){
@@ -3434,8 +3563,9 @@ function howTo(onBack){
   <h3>Motion strike</h3><p>Turn it on in Settings and strike like a real angler: when the float goes under, the rod tip pulls round or a fish takes your fly, yank the phone back towards you or sweep it sideways. The phone buzzes when the hook sets. Too keen or too stiff? Change Strike force and try Test your strike. The Strike button still works.</p>
   <h3>Tilt</h3><p>Prefer to steer with the phone? Turn on tilt controls in Settings, hold the phone how you like and tap Calibrate. In a fight, tilting left and right moves the rod instead of dragging, and tipping the phone back and forward raises and dips it. With tilt on you can press and hold anywhere on the screen to reel.</p>
   <h3>The fight</h3><p>Fish fight longer than they used to and recover if you let the line go slack. When one <b>bolts away from you</b>, the line jolts tight: stop reeling and move the rod with it, then get back to work when it slows. Hold Reel to bring it in; let go to let it run. Drag left and right to move the rod: with a run eases tension, against it tires the fish. Drag up to raise the rod and pile on pressure (it tires the fish faster but the tension climbs); drag down to dip it and give line when it bolts. When a fish jumps, drop the rod tip or it may throw the hook. The edges of the screen help: a gold glow on the left or right shows which way the fish is heading (red when it bolts), a blue glow at the top means raise the rod and at the bottom means dip it. Too much tension snaps the line; too little and the hook slips. Net it when it's close and tired.</p>
-  <h3>Towns and trade</h3><p>Sell your catch in town for K-Buks. Bigger, fresher, better-starred fish pay more. Each village wants something different, like rock, paper, scissors: Willowmere (riverside) pays well for lake fish, Thornmere (lakeside) for sea fish and Saltwick (seaside) for river fish. Each pays less for its own kind. Kingsbridge, the city, pays a fair price for everything, 50% more for rare fish and 25% more for dishes. Regional dishes sell for 30% more away from home. Open the map to see how far everything is. Sell too many of one kind and the price drops for a while. Spend your bucks on bait, lures, line, rods, reels and kit. The shop's gear changes every day.</p><h3>Requests, news and storage</h3><p>Every inn has a request board with new orders every two days. Take on up to three, beat the deadline and get paid, sometimes with a recipe or gear on top. Each town remembers you: good standing means better prices and better orders, and missed deadlines cost you. Other towns' prices are hidden, so read the Kingsbridge Courier or buy a round at the bar to hear what's paying where, when the festivals are on, and where rare fish have been seen. Seasonal fish sell for less in season and more out of it. Your keep net holds 12 slots, and bigger fish take more. Rent a locker at any inn to store fish there, but it stays in that town. Your vehicle's boot adds slots too. Kingsbridge Motors in the city sells cool boxes, a fishing van and a campervan you can sleep in safely anywhere.</p><h3>Boats</h3><p>Boats leave from Saltwick harbour. From fishing level 25 you can hire Jory's boat for six hours in Saltwick Bay, and from 30 out to the Marguerite wreck. From 40 Jory goes out to the Kettle Deeps. From 35 you can buy your own cobble, and from 40 an offshore cruiser that reaches the deeps and has a cabin to sleep in. In the deeps, fish are hauled up from the bottom: tap Pump to lift, then hold Reel as the rod drops. Big game (blue shark, halibut, bluefin tuna) bites from fishing level 45. There's no fire or fresh water at sea, so eat and drink first, and bring sea bait and strong line.</p>
+  <h3>Towns and trade</h3><p>Sell your catch in town for K-Buks. Bigger, fresher, better-starred fish pay more. Each village wants something different, like rock, paper, scissors: Willowmere (riverside) pays well for lake fish, Thornmere (lakeside) for sea fish and Saltwick (seaside) for river fish. Each pays less for its own kind. Kingsbridge, the city, pays a fair price for everything, 50% more for rare fish and 25% more for dishes. Regional dishes sell for 30% more away from home. Open the map to see how far everything is. Sell too many of one kind and the price drops for a while. Spend your K-Buks on bait, lures, line, rods, reels and kit. The shop's gear changes every day.</p><h3>Requests, news and storage</h3><p>Every inn has a request board with new orders every two days. Take on up to three, beat the deadline and get paid, sometimes with a recipe or gear on top. Each town remembers you: good standing means better prices and better orders, and missed deadlines cost you. Other towns' prices are hidden, so read the Kingsbridge Courier or buy a round at the bar to hear what's paying where, when the festivals are on, and where rare fish have been seen. Seasonal fish sell for less in season and more out of it. Your keep net holds 12 slots, and bigger fish take more. Rent a locker at any inn to store fish there, but it stays in that town. Your vehicle's boot adds slots too. Kingsbridge Motors in the city sells cool boxes, a fishing van and a campervan you can sleep in safely anywhere.</p><h3>Boats</h3><p>Boats leave from Saltwick harbour. From fishing level 25 you can hire Jory's boat for six hours in Saltwick Bay, and from 30 out to the Marguerite wreck. From 40 Jory goes out to the Kettle Deeps. From 35 you can buy your own cobble, and from 40 an offshore cruiser that reaches the deeps and has a cabin to sleep in. In the deeps, fish are hauled up from the bottom: tap Pump to lift, then hold Reel as the rod drops. Big game (blue shark, halibut, bluefin tuna) bites from fishing level 45. There's no fire or fresh water at sea, so eat and drink first, and bring sea bait and strong line.</p>
   <h3>Reading the float</h3><p>Fish don't all bite the same. The float can dip, shake, bob or slide, and some fish fake it with a dip that nearly goes under and pops back up. Strike on any of those and you'll spook it. Strike when it goes under, slides away and sinks, or lifts and lies flat on the surface: tench and bream often lift the bait instead of pulling it down.</p>
+  <h3>Sound</h3><p>Turn the sound up: the reel ticks faster as the tension builds, the line creaks when it's close to snapping, the drag screams when a fish takes line, and there's a bloop when a fish takes your bait. Effects and ambience have their own volumes in Settings.</p>
   <h3>Weather</h3><p>Rain, wind and fog change what bites. Wind drifts your float and fly, catches the line in gusts during a fight and chills you; bass love a blow, fly fishing doesn't. Fog brings out the predators, pike and zander especially, and makes the float harder to see. Rain makes the reel slippery.</p>
   <h3>Staying alive</h3><p>Watch food, warmth, energy, health and water. Light fires, cook your catch and boil water at camp. Only a night at the Willowmere Arms saves your game.</p>
   <h3>Injuries</h3><p>Animals, falls and rusty tins can leave you hurt, and it lasts. An open wound stops your health coming back until you clean it on the fire or dress it with a bandage, and left for 12 hours it may get infected. A sprained ankle slows your travel and tires you; rest and strapping help. Cracked ribs slow your reeling and your healing. Hours at zero warmth leave you chilled to the bone. A room at the Willowmere Arms dresses everything and halves the time left to heal.</p>
@@ -3449,8 +3579,8 @@ function howTo(onBack){
 }
 // Settings: four tiles, each showing its own rows. Rows are sorted into sections by the controls they hold.
 const SET_SEC={sens:"ctrl",mcOn:"ctrl",mcMsg:"ctrl",mcPrac:"ctrl",tiltOn:"ctrl",tiltMsg:"ctrl",tiltNow:"ctrl",tiltRange:"ctrl",tiltCal:"ctrl",tiltRv:"ctrl",msOn:"ctrl",msMsg:"ctrl",msForce:"ctrl",msForceV:"ctrl",msTest:"ctrl",
-  diffSel:"game",diffNote:"game",tuReplay:"game",evts:"game",toHC:"game",lbShare:"game",rvArt:"look",trAnim:"look",unl:"test",dbg:"test",strict:"test",strictv:"test"};
-const SET_TILES=[["ctrl","🎮","Controls"],["game","🎲","Game"],["look","🎨","Look and feel"],["test","🧪","Testing"]];
+  diffSel:"game",diffNote:"game",tuReplay:"game",evts:"game",toHC:"game",lbShare:"game",sfxVol:"look",sfxVolV:"look",ambVol:"look",ambVolV:"look",rvArt:"look",trAnim:"look",unl:"test",dbg:"test",strict:"test",strictv:"test"};
+const SET_TILES=[["ctrl","🎮","Controls"],["game","🎲","Game"],["look","🎨","Sound and look"],["test","🧪","Testing"]];
 let setSec=null;
 function settingsScreen(onBack,sec){if(sec!==undefined)setSec=sec;settingsScreenRaw(onBack);
   const card=document.querySelector("#overlay .card");if(!card)return;const kids=[...card.children];let cur=null;
@@ -3473,6 +3603,10 @@ function settingsScreenRaw(onBack){
   ${run?`<div class="row"><span class="note">Walk through the basics again: first catch, camp, the inn and saving.</span><button class="iconbtn" id="tuReplay" type="button">Replay tutorial</button></div>`:""}
   <div class="row"><label for="evts">Random events</label><input id="evts" type="checkbox" ${save.settings.events!==false?"checked":""}></div>
   <p class="note">Animal encounters, strangers and finds while you travel, rest and sleep out.</p>
+  <h3>Sound</h3>
+  <div class="row"><label for="sfxVol">Effects volume <b id="sfxVolV">${Math.round((save.settings.sfxVol??0.8)*100)}%</b></label><input id="sfxVol" type="range" min="0" max="1" step="0.05" value="${save.settings.sfxVol??0.8}"></div>
+  <div class="row"><label for="ambVol">Ambience volume <b id="ambVolV">${Math.round((save.settings.ambVol??0.6)*100)}%</b></label><input id="ambVol" type="range" min="0" max="1" step="0.05" value="${save.settings.ambVol??0.6}"></div>
+  <p class="note">Effects are the cast, reel, splashes and coins; ambience is the water, birds, weather and the inn.</p>
   <div class="row"><label for="rvArt">Painted scenes</label><input id="rvArt" type="checkbox" ${save.settings.riverArt!==false?"checked":""}></div>
   <p class="note">The river, lake and coast as painted scenes that change with the time of day. Turn it off for the drawn versions.</p>
   <div class="row"><label for="trAnim">Travel scenes</label><input id="trAnim" type="checkbox" ${save.settings.travelAnim!==false?"checked":""}></div>
@@ -3515,6 +3649,9 @@ function settingsScreenRaw(onBack){
       save.settings.tilt=true;persist();setTimeout(()=>{if(!TILT.seen)$("#tiltMsg").textContent="No tilt sensor reading. This device may not have one (most computers don't).";},1500);});};
   $("#tiltRange").oninput=e=>{save.settings.tiltRange=+e.target.value;$("#tiltRv").textContent=e.target.value+"°";persist();};
   $("#tiltCal").onclick=()=>{if(!TILT.seen){startTilt();toast("No tilt reading yet. Turn tilt on and try again.",true,2000);return;}save.settings.tiltZero=TILT.now;if(TILT.beta!=null)save.settings.pitchZero=TILT.beta;persist();toast("Calibrated. That's level, side to side and up and down.",false,1800);};
+  $("#sfxVol").oninput=e=>{save.settings.sfxVol=+e.target.value;$("#sfxVolV").textContent=Math.round(e.target.value*100)+"%";persist();SND.setVols();};
+  $("#sfxVol").onchange=()=>SND.coin();
+  $("#ambVol").oninput=e=>{save.settings.ambVol=+e.target.value;$("#ambVolV").textContent=Math.round(e.target.value*100)+"%";persist();SND.setVols();};
   $("#dbg").onchange=e=>{save.settings.debug=e.target.checked;persist();};
   $("#evts").onchange=e=>{save.settings.events=e.target.checked;persist();};
   if($("#tuReplay"))$("#tuReplay").onclick=()=>{run.tut=isTown(run.loc)?0:1;renderCoach();toast("Tutorial on. Follow the coach at the top.",false,2200);};
@@ -3544,6 +3681,7 @@ $("#btnMenu").addEventListener("click",pauseMenu);
 /* ---------- Loop ---------- */
 let last=performance.now(),loopFail=false;
 function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+  try{SND.tick(dt);}catch(err){console.error(err);}
   if(scen){try{update(dt);draw();}catch(err){console.error(err);
     if(!loopFail&&run&&["flight","waiting","fight"].includes(G.state)){loopFail=true;toReady("Something went wrong. Reset to a fresh cast.",true);setTimeout(()=>loopFail=false,2000);}}}
   requestAnimationFrame(frame);}
@@ -3553,7 +3691,7 @@ function startupNotice(){
   showOverlay(`<span class="tag" style="background:var(--danger);color:#fff">Experimental build · v${VERSION}</span>
   <h2>Heads up, angler</h2>
   <p>Tight Lines is in an early, experimental phase. Expect bugs, glitches and things that change between updates, and saves may occasionally need to be cleared.</p>
-  <p class="note">Found something broken? Let me know on Ko-fi or GitHub. Every report helps.</p>
+  <p class="note">Found something broken? Email hello@kralnugames.com (Review in the More menu). Every report helps.</p>
   <div class="controls"><button class="big strike" id="nOk" type="button">Got it, let's fish</button></div>`);
   $("#nOk").onclick=()=>{noticeDone=true;titleScreen();
     if(canInstall()&&!installSnoozed())setTimeout(()=>{if(G.state==="menu")installPrompt();},400);};
