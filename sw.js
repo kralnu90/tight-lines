@@ -1,6 +1,6 @@
 // Tight Lines service worker: lets the game install and play offline.
 // Game files load network-first, so uploading a new index.html still updates players.
-const CACHE = "tightlines-v0.41.0";
+const CACHE = "tightlines-v0.42.0";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", e => {

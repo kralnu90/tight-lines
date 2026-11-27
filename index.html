@@ -366,8 +366,9 @@ function diff(){return DIFFS[(run&&run.diff)||"medium"]||DIFFS.medium;}
 const GRADES={Basic:"var(--muted)",Good:"var(--safe)",Fine:"#7fb3e0",Master:"var(--brass)"};
 const xpToNext=L=>Math.round(50*Math.pow(L,1.6)/10)*10;
 const SEASONS=["Spring","Summer","Autumn","Winter"];
-const VERSION="0.41.0";
+const VERSION="0.42.0";
 const CHANGELOG=[
+  {v: "0.42", date: "27 Nov 2026", title: "Raise and dip the rod", items: ["In a fight you can now raise and dip the rod as well as move it side to side", "Raise it to pile on pressure and tire the fish faster, but the tension climbs", "Dip it to give line when a fish bolts, and drop the tip when one jumps so it can't throw the hook", "Drag up and down on the water, or with tilt on, tip the phone back and forward (Calibrate sets level for both). E raises and Q dips on a keyboard", "In the deeps, a quick lift of the rod pumps the fish up"]},
   {v: "0.41", date: "27 Nov 2026", title: "Motion strike", items: ["Strike like a real angler: turn on Motion strike in Settings, then yank the phone back or sweep it sideways to set the hook when the float goes under, the rod tip pulls round or a fish takes your fly", "The phone gives a little buzz when the hook sets", "Strike force setting, plus a Test your strike screen that shows how hard you yanked and which way", "The Strike button still works alongside it"]},
   {v: "0.40", date: "26 Nov 2026", title: "K-Buks", items: ["Fish Bucks are now K-Buks (Kb), the Kralnu Games currency, with a new hand-drawn gold coin icon. Your savings carry over exactly as they were"]},
   {v: "0.39", date: "16 Nov 2026", title: "Cards and tiles everywhere", items: ["The cook now has a menu: order fish and chips, stew, a ploughman's or the cook's own special, and eat it by the fire or take it away for your larder", "The cook's recipes are now Lessons, shown as cards", "The tackle shop, lessons, request board, harbour, garage, kit, keep net, locker and home store are all icon cards in a neat grid", "Your bag in the Kit screen is a set of tiles with counts", "Settings are split into four tiles: Controls, Game, Look and feel, and Testing", "Skills are four tiles with your level and progress; tap one for its unlocks"]},
@@ -526,7 +527,7 @@ function rodBase(){return {x:W*0.68,y:H+6};}
 function rodTip(){return {x:W/2+G.R*W*0.24,y:H*0.6};}
 
 /* ---------- Game state ---------- */
-const G={state:"menu",R:0,reeling:false,aim:null,cast:null,float:null,fish:null,t:0,ripples:[],keys:{},lastNibble:-9};
+const G={state:"menu",R:0,L:0,Lv:0,reeling:false,aim:null,cast:null,float:null,fish:null,t:0,ripples:[],keys:{},lastNibble:-9};
 
 /* ---------- UI helpers ---------- */
 let toastTimer=0;
@@ -589,8 +590,8 @@ function panelFight(){
   <div class="meter"><span>${G.fish&&G.fish.deep?"Depth":"Line out"}</span><div class="bar"><div class="fill" id="mD" style="background:var(--muted)"></div></div><span id="mDv">0 m</span></div>
   <div class="controls"><button class="big ghost" id="btnCut" type="button" aria-label="Cut the line">✂</button><button class="big net" id="btnNet" type="button">Net</button><button class="big reel" id="btnReel" type="button">Hold to reel</button></div>
   ${G.fish&&G.fish.deep?`<div class="controls"><button class="big strike" id="btnPump" type="button" style="flex:1">Pump ↑</button></div>
-  <div class="hint" style="font-size:12px">Pump and wind: tap <b>Pump</b> to lift the fish, then <b>hold Reel</b> as the rod drops back. Cranking without pumping barely moves it. When it dives, let it go.</div>`:
-  `<div class="hint" style="font-size:12px">Drag left and right on the water to move the rod. Move <b>with</b> a run to ease tension, <b>against</b> it to tire the fish.</div>`}`;
+  <div class="hint" style="font-size:12px">Pump and wind: tap <b>Pump</b> (or lift the rod sharply) to lift the fish, then <b>hold Reel</b> as the rod drops back. Cranking without pumping barely moves it. When it dives, let it go.</div>`:
+  `<div class="hint" style="font-size:12px">${save.settings.tilt?"Tilt":"Drag"} left and right to move the rod: <b>with</b> a run eases tension, <b>against</b> it tires the fish. ${save.settings.tilt?"Tip the phone back":"Drag up"} to <b>raise</b> the rod and pile on pressure, ${save.settings.tilt?"forward":"down"} to <b>dip</b> it and give line.</div>`}`;
   bindReel();if($("#btnPump"))$("#btnPump").addEventListener("pointerdown",e=>{e.preventDefault();pump();});
   $("#btnNet").addEventListener("pointerdown",e=>{e.preventDefault();tryNet();});
   $("#btnCut").addEventListener("click",()=>{if(G.state==="fight")toReady("Line cut. Recast when ready.");});
@@ -761,6 +762,7 @@ function update(dt){
   const kx=(G.keys.right?1:0)-(G.keys.left?1:0);
   if(kx&&G.state==="fight")G.R=clamp(G.R+kx*dt*2.2,-1,1);
   else if(save.settings.tilt&&TILT.seen&&G.state==="fight")G.R+=(TILT.want*save.settings.sens-G.R)*Math.min(1,dt*12);
+  rodHeight(dt);
   G.ripples.forEach(r=>{r.r+=dt*28;r.a-=dt*0.7;});G.ripples=G.ripples.filter(r=>r.a>0);
 
   if(G.state==="flight"){G.cast.t+=dt/0.7;if(G.cast.t>=1)landFloat();return;}
@@ -812,15 +814,20 @@ function update(dt){
   if(F.X>1){F.X=1;F.dir=-1;}if(F.X<-1){F.X=-1;F.dir=1;}
   let pullT=P*0.92*(1-0.37*Math.max(w,0))*(1+0.42*Math.max(-w,0));
   if(F.air>0.05)pullT+=G.reeling?0.95*F.air:-0.2;
+  // Rod height: raised piles on pressure (more tension, tires it faster, slows its runs); dipped gives line.
+  // Dropping the tip as it jumps keeps it on; a high rod mid-jump lets it throw the hook.
+  const L=G.L,up=Math.max(L,0),dn=Math.max(-L,0);
+  pullT*=1+0.32*up-0.38*dn;if(F.air>0.05)pullT+=0.5*F.air*up-0.35*F.air*dn;
   const RD=rodFor(conds().method),RL=reelNow();
   let target=(pullT+(G.reeling?0.5:0))*(LINES[conds().line]||LINES.Medium).k*RD.tm*diff().tension*save.settings.strict;
   if(conds().weather==="Windy")target+=0.12*Math.max(0,Math.sin(G.t*0.8)*Math.sin(G.t*2.1+1)); // gusts catch the line
-  if(F.kick>0){target+=0.22*(F.kick/0.45);F.kick-=dt;} // the line jolts tight as it bolts
+  if(F.kick>0){target+=0.22*(F.kick/0.45)*(1-0.6*dn);F.kick-=dt*(1+1.5*dn);} // the line jolts tight as it bolts
   const dragLim=RL.drag;
   const capped=target>dragLim?dragLim+(target-dragLim)*0.54:target;
   F.T+=(Math.max(0,capped)-F.T)*Math.min(1,dt*9);
   let runOut=P*2.8*(0.4+0.6*F.S)*(F.mode==="rest"?0.2:F.mode==="bolt"?2.2:1)*(f.longRuns&&F.mode==="run"?1.6:1);
   if(f.sluggish)runOut*=0.5;if(f.deep&&F.D<12)runOut*=1.5;
+  runOut*=1-0.22*up+0.15*dn;
   let reelIn=G.reeling?RL.speed*(1-Math.min(1,P)*0.55)*(run&&run.needs.stam<20?0.65:1)*(conds().weather==="Rain"?0.93:1)*(hurtBy("ribs")?0.8:1):0; // wet hands slip on the reel; cracked ribs hurt
   if(F.deep){reelIn*=F.windT>0?1.5:0.3;F.windT=Math.max(0,F.windT-dt);F.pumpCD=Math.max(0,F.pumpCD-dt);runOut*=1.25;
     if(F.lift>0){const l=Math.min(F.lift,dt*7);F.lift-=l;F.D=Math.max(0.6,F.D-l);}}
@@ -829,10 +836,10 @@ function update(dt){
   const dragOut=target>dragLim?(target-dragLim)*3:0;
   const prevD=F.D;F.D=clamp(F.D+(runOut*0.5+dragOut-reelIn)*dt,0.6,RL.cap+2);F.vd=(F.D-prevD)/dt;F.vx=lat;
   if(F.D>=RL.cap){lose("Spooled. It ran off all your line");return;}
-  const drain=0.85*(0.018+F.T*0.07+Math.max(-w,0)*P*0.09+(G.reeling?0.01:0))/F.stamPool;
+  const drain=0.85*(0.018+F.T*0.07+Math.max(-w,0)*P*0.09+up*P*0.05+(G.reeling?0.01:0))/F.stamPool;
   F.S=clamp(F.S-drain*dt+(F.T<0.3?0.02*dt:0)+(f.stubborn&&F.mode==="rest"&&F.S>0.08?0.035*dt:0),0,1);
   if(F.T>1){F.snapT+=dt;if(F.snapT>0.24){lose("Snap! The line broke");return;}}else F.snapT=Math.max(0,F.snapT-dt*1.5);
-  if(F.air>0.5&&G.reeling&&Math.random()<dt*0.9){lose("It threw the hook mid-jump");return;}
+  if(F.air>0.5&&(G.reeling||up>0.5)&&dn<0.3&&Math.random()<dt*(0.9+0.6*up)){lose(up>0.5?"Rod too high. It threw the hook mid-jump":"It threw the hook mid-jump");return;}
   if(F.T<0.14&&F.D>1.2){F.slackT+=dt;if(F.slackT>1.6){lose("Too much slack. The hook slipped out");return;}}else F.slackT=Math.max(0,F.slackT-dt);
   if(Math.random()<dt*0.8&&F.mode!=="rest"){const s=toScreen(F.D,F.X);G.ripples.push({x:s.x,y:s.y,r:2,a:0.5,sc:s.scale});}
   updateMeters();
@@ -1103,8 +1110,23 @@ function rodLook(){const m=conds().method,id=run?(m==="Fly"&&run.equip.fly?run.e
   return ({willow:{blank:["#8a6a3e","#b89462"],band:"#6b2e1e",trim:"#c9a45c"},hollowcane:{blank:["#a8884a","#d8bc78"],band:"#2f5a3f",trim:"#e0c070",nodes:1},
     carbon:{blank:["#151517","#3a3a40"],band:"#b8262e",trim:"#c9c9cf"},kingfisher:{blank:["#10302a","#2f6a5c"],band:"#d9a43a",trim:"#f1c75b"},
     hazelfly:{blank:["#6b5232","#9a7a4e"],band:"#3a5a2a",trim:"#c9a45c"},splitcane:{blank:["#a0703a","#d6a464"],band:"#7a1e1e",trim:"#e0c070",nodes:1}})[id]||{blank:["#151517","#3a3a40"],band:"#b8262e",trim:"#c9c9cf"};}
+/* ---------- Rod height: raise and dip in a fight (G.L: -1 dipped, 0 level, 1 raised) ---------- */
+// Touch: drag up and down on the water (relative to where you put your finger down); it settles back level when you let go.
+// Tilt: tip the phone back to raise, forward to dip, from the level saved by Calibrate. Keys: E raise, Q dip.
+const ROD={y0:null,L0:0};
+function pitchWant(){if(TILT.beta==null)return 0;return clamp((TILT.beta-(save.settings.pitchZero!=null?save.settings.pitchZero:TILT.beta))/(save.settings.tiltRange||25),-1,1);}
+function rodHeight(dt){
+  if(G.state!=="fight"){G.L=0;G.Lv=0;ROD.y0=null;return;}
+  const prev=G.L,kz=(G.keys.raise?1:0)-(G.keys.dip?1:0);
+  if(kz)G.L=clamp(G.L+kz*dt*2.4,-1,1);
+  else if(save.settings.tilt&&TILT.seen&&save.settings.pitchZero!=null)G.L+=(pitchWant()-G.L)*Math.min(1,dt*12);
+  else if(ROD.y0==null)G.L+=(0-G.L)*Math.min(1,dt*2.5);
+  G.Lv=(G.L-prev)/Math.max(dt,1e-3);
+  // a sharp lift in the deeps is a pump
+  if(G.fish&&G.fish.deep&&G.Lv>3&&G.L>0.3)pump();}
 function drawTackle(){
-  const b=rodBase();let tip=rodTip();let end=null,tension=0.15,show=true;
+  const b=rodBase();let tip=rodTip();
+  if(G.state==="fight"){tip={x:tip.x,y:tip.y-G.L*H*0.07};}let end=null,tension=0.15,show=true;
   if(G.state==="ready"&&G.aim){const p=aimPower();tip={x:tip.x-G.aim.dx*0.08,y:tip.y+p*H*0.12};show=false;}
   if(G.state==="flight"){const c=G.cast,tgt=toScreen(c.D,c.aim),k=c.t;
     end={x:lerp(c.from.x,tgt.x,k),y:lerp(c.from.y,tgt.y,k)-Math.sin(k*Math.PI)*H*0.25};tension=0.1;}
@@ -1187,11 +1209,13 @@ cv.addEventListener("pointerdown",e=>{
   try{cv.setPointerCapture(e.pointerId);}catch(_){}
   if(G.state==="ready"){G.aim={x0:x,y0:y,dx:0,dy:0,t0:performance.now(),id:e.pointerId};}
   else if(G.state==="fight"&&!save.settings.tilt){G.R=clamp((x-W/2)/(W*0.32)*save.settings.sens,-1,1);}
+  if(G.state==="fight"&&!(save.settings.tilt&&save.settings.pitchZero!=null)){ROD.y0=y;ROD.L0=G.L;}
 });
 cv.addEventListener("pointermove",e=>{
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
   if(G.state==="ready"&&G.aim&&G.aim.id===e.pointerId){G.aim.dx=x-G.aim.x0;G.aim.dy=y-G.aim.y0;}
   else if(G.state==="fight"&&!save.settings.tilt&&(e.buttons||e.pointerType==="touch")){G.R=clamp((x-W/2)/(W*0.32)*save.settings.sens,-1,1);}
+  if(G.state==="fight"&&ROD.y0!=null&&(e.buttons||e.pointerType==="touch"))G.L=clamp(ROD.L0+(ROD.y0-y)/(H*0.18)*save.settings.sens,-1,1);
 });
 cv.addEventListener("pointerup",e=>{
   if(G.state==="ready"&&G.aim&&G.aim.id===e.pointerId){
@@ -1199,7 +1223,8 @@ cv.addEventListener("pointerup",e=>{
     if(p<0.06){toast("Drag further down to swing back",false,1200);return;}
     startCast(q,Math.max(0.12,p),aim);}
 });
-cv.addEventListener("pointercancel",()=>{G.aim=null;});
+cv.addEventListener("pointercancel",()=>{G.aim=null;ROD.y0=null;});
+window.addEventListener("pointerup",()=>{ROD.y0=null;});
 document.addEventListener("contextmenu",e=>e.preventDefault());
 const reelKey=k=>k===" "||k==="ArrowUp"||k==="w"||k==="W";
 window.addEventListener("keydown",e=>{
@@ -1212,12 +1237,14 @@ window.addEventListener("keydown",e=>{
   if((k==="ArrowUp"||k==="p"||k==="P")&&G.state==="fight"){e.preventDefault();pump();}
   if(k==="ArrowRight"||k==="d"||k==="D")G.keys.right=true;
   if((k==="n"||k==="N")&&G.state==="fight")tryNet();
+  if(k==="e"||k==="E")G.keys.raise=true;if(k==="q"||k==="Q")G.keys.dip=true;
   if(k==="Escape"&&G.state==="ready"&&$("#overlay").hidden)pauseMenu();
 });
 window.addEventListener("keyup",e=>{const k=e.key;
   if(reelKey(k)){G.reeling=false;const rb=$("#btnReel");if(rb)rb.classList.remove("on");}
   if(k==="ArrowLeft"||k==="a"||k==="A")G.keys.left=false;
   if(k==="ArrowRight"||k==="d"||k==="D")G.keys.right=false;
+  if(k==="e"||k==="E")G.keys.raise=false;if(k==="q"||k==="Q")G.keys.dip=false;
 });
 window.addEventListener("blur",()=>{G.reeling=false;G.keys={};});
 $("#selMethod").addEventListener("change",()=>{fillBaits();if(G.state==="ready")panelReady();});
@@ -3368,8 +3395,8 @@ function howTo(onBack){
     <dt>Fly</dt><dd>Short casts. Strike the instant a fish rises. On the river the fly drifts downstream.</dd></dl>
   <h3>Motion casting</h3><p>Turn it on in Settings and a Hold to cast button appears. Hold it, swing the phone back over your shoulder, then flick it forward and let go. The faster the flick, the further it goes; let go just as the flick peaks for a clean cast; tilt the phone left or right to aim. Use Practise in Settings to see your power and timing and set full power to suit your wrist. Hold on tight!</p>
   <h3>Motion strike</h3><p>Turn it on in Settings and strike like a real angler: when the float goes under, the rod tip pulls round or a fish takes your fly, yank the phone back towards you or sweep it sideways. The phone buzzes when the hook sets. Too keen or too stiff? Change Strike force and try Test your strike. The Strike button still works.</p>
-  <h3>Tilt</h3><p>Prefer to steer with the phone? Turn on tilt controls in Settings, hold the phone how you like and tap Calibrate. In a fight, tilting left and right moves the rod instead of dragging.</p>
-  <h3>The fight</h3><p>Fish fight longer than they used to and recover if you let the line go slack. When one <b>bolts away from you</b>, the line jolts tight: stop reeling and move the rod with it, then get back to work when it slows. Hold Reel to bring it in; let go to let it run. Drag left and right to move the rod: with a run eases tension, against it tires the fish. Too much tension snaps the line; too little and the hook slips. Net it when it's close and tired.</p>
+  <h3>Tilt</h3><p>Prefer to steer with the phone? Turn on tilt controls in Settings, hold the phone how you like and tap Calibrate. In a fight, tilting left and right moves the rod instead of dragging, and tipping the phone back and forward raises and dips it.</p>
+  <h3>The fight</h3><p>Fish fight longer than they used to and recover if you let the line go slack. When one <b>bolts away from you</b>, the line jolts tight: stop reeling and move the rod with it, then get back to work when it slows. Hold Reel to bring it in; let go to let it run. Drag left and right to move the rod: with a run eases tension, against it tires the fish. Drag up to raise the rod and pile on pressure (it tires the fish faster but the tension climbs); drag down to dip it and give line when it bolts. When a fish jumps, drop the rod tip or it may throw the hook. Too much tension snaps the line; too little and the hook slips. Net it when it's close and tired.</p>
   <h3>Towns and trade</h3><p>Sell your catch in town for K-Buks. Bigger, fresher, better-starred fish pay more. Each village wants something different, like rock, paper, scissors: Willowmere (riverside) pays well for lake fish, Thornmere (lakeside) for sea fish and Saltwick (seaside) for river fish. Each pays less for its own kind. Kingsbridge, the city, pays a fair price for everything, 50% more for rare fish and 25% more for dishes. Regional dishes sell for 30% more away from home. Open the map to see how far everything is. Sell too many of one kind and the price drops for a while. Spend your bucks on bait, lures, line, rods, reels and kit. The shop's gear changes every day.</p><h3>Requests, news and storage</h3><p>Every inn has a request board with new orders every two days. Take on up to three, beat the deadline and get paid, sometimes with a recipe or gear on top. Each town remembers you: good standing means better prices and better orders, and missed deadlines cost you. Other towns' prices are hidden, so read the Kingsbridge Courier or buy a round at the bar to hear what's paying where, when the festivals are on, and where rare fish have been seen. Seasonal fish sell for less in season and more out of it. Your keep net holds 12 slots, and bigger fish take more. Rent a locker at any inn to store fish there, but it stays in that town. Your vehicle's boot adds slots too. Kingsbridge Motors in the city sells cool boxes, a fishing van and a campervan you can sleep in safely anywhere.</p><h3>Boats</h3><p>Boats leave from Saltwick harbour. From fishing level 25 you can hire Jory's boat for six hours in Saltwick Bay, and from 30 out to the Marguerite wreck. From 40 Jory goes out to the Kettle Deeps. From 35 you can buy your own cobble, and from 40 an offshore cruiser that reaches the deeps and has a cabin to sleep in. In the deeps, fish are hauled up from the bottom: tap Pump to lift, then hold Reel as the rod drops. Big game (blue shark, halibut, bluefin tuna) bites from fishing level 45. There's no fire or fresh water at sea, so eat and drink first, and bring sea bait and strong line.</p>
   <h3>Reading the float</h3><p>Fish don't all bite the same. The float can dip, shake, bob or slide, and some fish fake it with a dip that nearly goes under and pops back up. Strike on any of those and you'll spook it. Strike when it goes under, slides away and sinks, or lifts and lies flat on the surface: tench and bream often lift the bait instead of pulling it down.</p>
   <h3>Weather</h3><p>Rain, wind and fog change what bites. Wind drifts your float and fly, catches the line in gusts during a fight and chills you; bass love a blow, fly fishing doesn't. Fog brings out the predators, pike and zander especially, and makes the float harder to see. Rain makes the reel slippery.</p>
@@ -3431,7 +3458,7 @@ function settingsScreenRaw(onBack){
   <div class="row"><button class="iconbtn" id="msTest" type="button">Test your strike</button></div>
   <h3>Tilt controls</h3>
   <div class="row"><label for="tiltOn">Tilt the phone to move the rod</label><input id="tiltOn" type="checkbox" ${save.settings.tilt?"checked":""}></div>
-  <p class="note" id="tiltMsg">In a fight, tilt left and right instead of dragging. Hold the phone how you normally would and tap Calibrate first. Right now: <b id="tiltNow">${TILT.seen?Math.round(TILT.now-(save.settings.tiltZero||0))+"°":"no reading yet"}</b></p>
+  <p class="note" id="tiltMsg">In a fight, tilt left and right instead of dragging, and tip the phone back and forward to raise and dip the rod. Hold the phone how you normally would and tap Calibrate first. Right now: <b id="tiltNow">${TILT.seen?Math.round(TILT.now-(save.settings.tiltZero||0))+"°":"no reading yet"}</b></p>
   <div class="row"><label for="tiltRange">Tilt needed for full rod <b id="tiltRv">${save.settings.tiltRange||25}°</b></label><input id="tiltRange" type="range" min="10" max="45" step="1" value="${save.settings.tiltRange||25}"></div>
   <div class="row"><button class="iconbtn" id="tiltCal" type="button">Calibrate: hold level, then tap</button></div>
   <div class="controls"><button class="big ghost" id="closeO" type="button" style="flex:1">Back</button></div>`);
@@ -3450,7 +3477,7 @@ function settingsScreenRaw(onBack){
     startTilt().then(ok=>{if(!ok){e.target.checked=false;$("#tiltMsg").textContent="Your phone didn't allow motion access, so tilt can't work. Check your browser's motion sensor permission.";return;}
       save.settings.tilt=true;persist();setTimeout(()=>{if(!TILT.seen)$("#tiltMsg").textContent="No tilt sensor reading. This device may not have one (most computers don't).";},1500);});};
   $("#tiltRange").oninput=e=>{save.settings.tiltRange=+e.target.value;$("#tiltRv").textContent=e.target.value+"°";persist();};
-  $("#tiltCal").onclick=()=>{if(!TILT.seen){startTilt();toast("No tilt reading yet. Turn tilt on and try again.",true,2000);return;}save.settings.tiltZero=TILT.now;persist();toast("Calibrated. That's level.",false,1600);};
+  $("#tiltCal").onclick=()=>{if(!TILT.seen){startTilt();toast("No tilt reading yet. Turn tilt on and try again.",true,2000);return;}save.settings.tiltZero=TILT.now;if(TILT.beta!=null)save.settings.pitchZero=TILT.beta;persist();toast("Calibrated. That's level, side to side and up and down.",false,1800);};
   $("#dbg").onchange=e=>{save.settings.debug=e.target.checked;persist();};
   $("#evts").onchange=e=>{save.settings.events=e.target.checked;persist();};
   if($("#tuReplay"))$("#tuReplay").onclick=()=>{run.tut=isTown(run.loc)?0:1;renderCoach();toast("Tutorial on. Follow the coach at the top.",false,2200);};
