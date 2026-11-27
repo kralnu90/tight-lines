@@ -371,8 +371,9 @@ function diff(){return DIFFS[(run&&run.diff)||"medium"]||DIFFS.medium;}
 const GRADES={Basic:"var(--muted)",Good:"var(--safe)",Fine:"#7fb3e0",Master:"var(--brass)"};
 const xpToNext=L=>Math.round(50*Math.pow(L,1.6)/10)*10;
 const SEASONS=["Spring","Summer","Autumn","Winter"];
-const VERSION="0.43.0";
+const VERSION="0.43.1";
 const CHANGELOG=[
+  {v: "0.43.1", date: "27 Nov 2026", title: "A bit less stamina", items: ["Fish stamina eased back: now about 10% more than before 0.42.1 instead of 25%"]},
   {v: "0.43", date: "27 Nov 2026", title: "Easier on the hands", items: ["With tilt controls on, press and hold anywhere on the screen to reel (or retrieve a lure). No more stretching for the Reel button", "The edges of the screen now glow on the side the fish is heading: gold when it's running, red when it bolts", "A soft blue glow at the top means raise the rod (the line's going slack); at the bottom means dip it (it's jumping, bolting or the line's about to go). It fades once your rod is where it should be"]},
   {v: "0.42.1", date: "27 Nov 2026", title: "Fish fight back harder", items: ["Every fish has about a quarter more stamina, so fights last longer and there's more time to work them with the rod. They don't want to leave home"]},
   {v: "0.42", date: "27 Nov 2026", title: "Raise and dip the rod", items: ["In a fight you can now raise and dip the rod as well as move it side to side", "Raise it to pile on pressure and tire the fish faster, but the tension climbs", "Dip it to give line when a fish bolts, and drop the tip when one jumps so it can't throw the hook", "Drag up and down on the water, or with tilt on, tip the phone back and forward (Calibrate sets level for both). E raises and Q dips on a keyboard", "In the deeps, a quick lift of the rod pumps the fish up"]},
@@ -680,7 +681,7 @@ function hook(f){
   const r=Math.random();const w=f.min+(f.max-f.min)*Math.pow(r,2);const s=(w-f.min)/(f.max-f.min);
   const fl=G.float;const side=spot().snagSide;
   G.fish={f,w,s,D:fl.D,X:fl.X,S:1,T:0.3,dir:Math.random()<0.5?-1:1,mode:"rest",modeT:0.4,modePull:0.3,
-    pullScale:f.pull*(0.75+0.5*s)*1.1,stamPool:f.stam*(0.75+0.6*s)*diff().stam*1.25,snapT:0,slackT:0,tangle:0,air:0,t:0,with:0,ang:0,vx:0,vd:0};
+    pullScale:f.pull*(0.75+0.5*s)*1.1,stamPool:f.stam*(0.75+0.6*s)*diff().stam*1.1,snapT:0,slackT:0,tangle:0,air:0,t:0,with:0,ang:0,vx:0,vd:0};
   if(f.dash){Object.assign(G.fish,{mode:"dash",dir:side,modeT:2.1,modePull:1.25});}
   if(spot().deep)Object.assign(G.fish,{deep:true,D:clamp(rand(35,75),15,reelNow().cap*0.6),X:rand(-0.2,0.2),windT:0,lift:0,pumpCD:0,softT:0});
   G.state="fight";G.float=null;G.R=0;G.reeling=!!save.settings.tilt&&anyReel!==null;panelFight();if(G.reeling&&$("#btnReel"))$("#btnReel").classList.add("on");
