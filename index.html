@@ -89,6 +89,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   opacity:0;transition:opacity .25s}
 .toast.on{opacity:1}
 .toast.warn{border-color:var(--danger);color:#ffd9cf}
+.edge{position:absolute;pointer-events:none;opacity:0;transition:opacity .12s linear;z-index:2}
+.edge.l,.edge.r{top:0;bottom:0;width:22%}.edge.t,.edge.b{left:0;right:0;height:18%}
+.edge.l{left:0;background:linear-gradient(90deg,var(--eg,rgba(255,196,80,.75)),transparent)}.edge.r{right:0;background:linear-gradient(270deg,var(--eg,rgba(255,196,80,.75)),transparent)}
+.edge.t{top:0;background:linear-gradient(180deg,rgba(140,200,255,.7),transparent)}.edge.b{bottom:0;background:linear-gradient(0deg,rgba(140,200,255,.7),transparent)}
 .panel{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .hint{color:var(--muted);font-size:14px;line-height:1.35}
 .hint b{color:var(--cream)}
@@ -241,6 +245,7 @@ h3{margin:4px 0 0;font:700 12px var(--body);letter-spacing:.12em;text-transform:
 
   <div class="stage" id="stage">
     <canvas id="river" aria-label="Fishing scene. Drag down on the water to cast; during a fight drag left and right to move the rod."></canvas>
+    <div class="edge l" id="egL"></div><div class="edge r" id="egR"></div><div class="edge t" id="egT"></div><div class="edge b" id="egB"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </div>
 
@@ -366,8 +371,9 @@ function diff(){return DIFFS[(run&&run.diff)||"medium"]||DIFFS.medium;}
 const GRADES={Basic:"var(--muted)",Good:"var(--safe)",Fine:"#7fb3e0",Master:"var(--brass)"};
 const xpToNext=L=>Math.round(50*Math.pow(L,1.6)/10)*10;
 const SEASONS=["Spring","Summer","Autumn","Winter"];
-const VERSION="0.42.1";
+const VERSION="0.43.0";
 const CHANGELOG=[
+  {v: "0.43", date: "27 Nov 2026", title: "Easier on the hands", items: ["With tilt controls on, press and hold anywhere on the screen to reel (or retrieve a lure). No more stretching for the Reel button", "The edges of the screen now glow on the side the fish is heading: gold when it's running, red when it bolts", "A soft blue glow at the top means raise the rod (the line's going slack); at the bottom means dip it (it's jumping, bolting or the line's about to go). It fades once your rod is where it should be"]},
   {v: "0.42.1", date: "27 Nov 2026", title: "Fish fight back harder", items: ["Every fish has about a quarter more stamina, so fights last longer and there's more time to work them with the rod. They don't want to leave home"]},
   {v: "0.42", date: "27 Nov 2026", title: "Raise and dip the rod", items: ["In a fight you can now raise and dip the rod as well as move it side to side", "Raise it to pile on pressure and tire the fish faster, but the tension climbs", "Dip it to give line when a fish bolts, and drop the tip when one jumps so it can't throw the hook", "Drag up and down on the water, or with tilt on, tip the phone back and forward (Calibrate sets level for both). E raises and Q dips on a keyboard", "In the deeps, a quick lift of the rod pumps the fish up"]},
   {v: "0.41", date: "27 Nov 2026", title: "Motion strike", items: ["Strike like a real angler: turn on Motion strike in Settings, then yank the phone back or sweep it sideways to set the hook when the float goes under, the rod tip pulls round or a fish takes your fly", "The phone gives a little buzz when the hook sets", "Strike force setting, plus a Test your strike screen that shows how hard you yanked and which way", "The Strike button still works alongside it"]},
@@ -570,7 +576,7 @@ function panelReady(){
 function panelWaiting(){
   const m=G.float.method;
   if(m==="Spinning"){
-    $("#panel").innerHTML=`<div class="hint">Keep the lure moving. <b>Hold to retrieve</b>; a fish can hit it any moment.</div>
+    $("#panel").innerHTML=`<div class="hint">Keep the lure moving. <b>Hold to retrieve</b>${save.settings.tilt?" (anywhere on the screen)":""}; a fish can hit it any moment.</div>
     <div class="controls"><button class="big ghost" id="btnCut" type="button">Reel in</button><button class="big reel" id="btnReel" type="button">Hold to retrieve</button></div>`;
     bindReel();$("#btnCut").addEventListener("click",()=>toReady());return;}
   const txt={Float:"Watch the float. Dips, shakes and slides are <b>nibbles</b>, and some fish fake it. Strike when it <b>goes under</b>, or <b>lifts and lies flat</b>.",
@@ -592,7 +598,7 @@ function panelFight(){
   <div class="controls"><button class="big ghost" id="btnCut" type="button" aria-label="Cut the line">✂</button><button class="big net" id="btnNet" type="button">Net</button><button class="big reel" id="btnReel" type="button">Hold to reel</button></div>
   ${G.fish&&G.fish.deep?`<div class="controls"><button class="big strike" id="btnPump" type="button" style="flex:1">Pump ↑</button></div>
   <div class="hint" style="font-size:12px">Pump and wind: tap <b>Pump</b> (or lift the rod sharply) to lift the fish, then <b>hold Reel</b> as the rod drops back. Cranking without pumping barely moves it. When it dives, let it go.</div>`:
-  `<div class="hint" style="font-size:12px">${save.settings.tilt?"Tilt":"Drag"} left and right to move the rod: <b>with</b> a run eases tension, <b>against</b> it tires the fish. ${save.settings.tilt?"Tip the phone back":"Drag up"} to <b>raise</b> the rod and pile on pressure, ${save.settings.tilt?"forward":"down"} to <b>dip</b> it and give line.</div>`}`;
+  `<div class="hint" style="font-size:12px">${save.settings.tilt?"<b>Hold anywhere</b> on the screen to reel. ":""}${save.settings.tilt?"Tilt":"Drag"} left and right to move the rod: <b>with</b> a run eases tension, <b>against</b> it tires the fish. ${save.settings.tilt?"Tip the phone back":"Drag up"} to <b>raise</b> the rod and pile on pressure, ${save.settings.tilt?"forward":"down"} to <b>dip</b> it and give line.</div>`}`;
   bindReel();if($("#btnPump"))$("#btnPump").addEventListener("pointerdown",e=>{e.preventDefault();pump();});
   $("#btnNet").addEventListener("pointerdown",e=>{e.preventDefault();tryNet();});
   $("#btnCut").addEventListener("click",()=>{if(G.state==="fight")toReady("Line cut. Recast when ready.");});
@@ -677,7 +683,7 @@ function hook(f){
     pullScale:f.pull*(0.75+0.5*s)*1.1,stamPool:f.stam*(0.75+0.6*s)*diff().stam*1.25,snapT:0,slackT:0,tangle:0,air:0,t:0,with:0,ang:0,vx:0,vd:0};
   if(f.dash){Object.assign(G.fish,{mode:"dash",dir:side,modeT:2.1,modePull:1.25});}
   if(spot().deep)Object.assign(G.fish,{deep:true,D:clamp(rand(35,75),15,reelNow().cap*0.6),X:rand(-0.2,0.2),windT:0,lift:0,pumpCD:0,softT:0});
-  G.state="fight";G.float=null;G.R=0;G.reeling=false;panelFight();
+  G.state="fight";G.float=null;G.R=0;G.reeling=!!save.settings.tilt&&anyReel!==null;panelFight();if(G.reeling&&$("#btnReel"))$("#btnReel").classList.add("on");
   const p=toScreen(fl.D,fl.X);G.ripples.push({x:p.x,y:p.y,r:4,a:1,sc:1});
   toast(f.dash?`Fish on! It's heading for the ${spot().snagName}!`:fl.method==="Spinning"?"Whack! Fish on!":"Fish on!",f.dash,1500);
 }
@@ -763,7 +769,7 @@ function update(dt){
   const kx=(G.keys.right?1:0)-(G.keys.left?1:0);
   if(kx&&G.state==="fight")G.R=clamp(G.R+kx*dt*2.2,-1,1);
   else if(save.settings.tilt&&TILT.seen&&G.state==="fight")G.R+=(TILT.want*save.settings.sens-G.R)*Math.min(1,dt*12);
-  rodHeight(dt);
+  rodHeight(dt);edgeGlow(dt);
   G.ripples.forEach(r=>{r.r+=dt*28;r.a-=dt*0.7;});G.ripples=G.ripples.filter(r=>r.a>0);
 
   if(G.state==="flight"){G.cast.t+=dt/0.7;if(G.cast.t>=1)landFloat();return;}
@@ -1111,6 +1117,23 @@ function rodLook(){const m=conds().method,id=run?(m==="Fly"&&run.equip.fly?run.e
   return ({willow:{blank:["#8a6a3e","#b89462"],band:"#6b2e1e",trim:"#c9a45c"},hollowcane:{blank:["#a8884a","#d8bc78"],band:"#2f5a3f",trim:"#e0c070",nodes:1},
     carbon:{blank:["#151517","#3a3a40"],band:"#b8262e",trim:"#c9c9cf"},kingfisher:{blank:["#10302a","#2f6a5c"],band:"#d9a43a",trim:"#f1c75b"},
     hazelfly:{blank:["#6b5232","#9a7a4e"],band:"#3a5a2a",trim:"#c9a45c"},splitcane:{blank:["#a0703a","#d6a464"],band:"#7a1e1e",trim:"#e0c070",nodes:1}})[id]||{blank:["#151517","#3a3a40"],band:"#b8262e",trim:"#c9c9cf"};}
+/* ---------- Edge glow: which way the fish is heading (sides) and raise/dip hints (top/bottom) ---------- */
+const EG={l:0,r:0,t:0,b:0,red:0};let egEls=null;
+function edgeGlow(dt){
+  if(!egEls)egEls={l:$("#egL"),r:$("#egR"),t:$("#egT"),b:$("#egB")};if(!egEls.l)return;
+  let l=0,r=0,t=0,b=0,red=0;const F=G.fish;
+  if(G.state==="fight"&&F){
+    const str=F.mode==="rest"?0.12:F.mode==="bolt"||F.mode==="dash"?1:F.mode==="run"?0.7:0.4;
+    red=F.mode==="bolt"||F.mode==="dash"||F.T>0.9?1:0;
+    if(F.dir>0)r=str;else l=str;
+    // rod hints: dip when it jumps, bolts or the line's about to go; raise when it's going slack or resting with a safe line
+    if(F.air>0.05||F.mode==="bolt"||F.kick>0||F.T>0.85)b=G.L<-0.45?0.15:1;
+    else if((F.T<0.3&&F.D>1.2)||(F.mode==="rest"&&F.T<0.65))t=G.L>0.45?0.12:(F.T<0.3?1:0.55);}
+  const k=Math.min(1,dt*8);EG.l+=(l-EG.l)*k;EG.r+=(r-EG.r)*k;EG.t+=(t-EG.t)*k;EG.b+=(b-EG.b)*k;EG.red+=(red-EG.red)*k;
+  const pulse=0.85+0.15*Math.sin(G.t*9);
+  egEls.l.style.opacity=(EG.l*pulse).toFixed(3);egEls.r.style.opacity=(EG.r*pulse).toFixed(3);
+  egEls.t.style.opacity=(EG.t*pulse).toFixed(3);egEls.b.style.opacity=(EG.b*pulse).toFixed(3);
+  const c=`rgba(255,${Math.round(196-140*EG.red)},${Math.round(80-30*EG.red)},.78)`;egEls.l.style.setProperty("--eg",c);egEls.r.style.setProperty("--eg",c);}
 /* ---------- Rod height: raise and dip in a fight (G.L: -1 dipped, 0 level, 1 raised) ---------- */
 // Touch: drag up and down on the water (relative to where you put your finger down); it settles back level when you let go.
 // Tilt: tip the phone back to raise, forward to dip, from the level saved by Calibrate. Keys: E raise, Q dip.
@@ -1226,6 +1249,14 @@ cv.addEventListener("pointerup",e=>{
 });
 cv.addEventListener("pointercancel",()=>{G.aim=null;ROD.y0=null;});
 window.addEventListener("pointerup",()=>{ROD.y0=null;});
+// With tilt on, the rod is steered by the phone, so press and hold anywhere on the screen to reel (or retrieve a lure)
+function reelAnywhereOn(){return save.settings.tilt&&(G.state==="fight"||(G.state==="waiting"&&G.float&&G.float.method==="Spinning"));}
+let anyReel=null;
+function anyReelUp(e){if(anyReel===null||(e&&e.pointerId!==anyReel))return;anyReel=null;G.reeling=false;const rb=$("#btnReel");if(rb)rb.classList.remove("on");}
+document.addEventListener("pointerdown",e=>{if(!reelAnywhereOn()||!$("#overlay").hidden)return;
+  if(e.target.closest&&e.target.closest("button,select,input,a,label"))return;
+  anyReel=e.pointerId;G.reeling=true;const rb=$("#btnReel");if(rb)rb.classList.add("on");},true);
+document.addEventListener("pointerup",anyReelUp,true);document.addEventListener("pointercancel",anyReelUp,true);
 document.addEventListener("contextmenu",e=>e.preventDefault());
 const reelKey=k=>k===" "||k==="ArrowUp"||k==="w"||k==="W";
 window.addEventListener("keydown",e=>{
@@ -3396,8 +3427,8 @@ function howTo(onBack){
     <dt>Fly</dt><dd>Short casts. Strike the instant a fish rises. On the river the fly drifts downstream.</dd></dl>
   <h3>Motion casting</h3><p>Turn it on in Settings and a Hold to cast button appears. Hold it, swing the phone back over your shoulder, then flick it forward and let go. The faster the flick, the further it goes; let go just as the flick peaks for a clean cast; tilt the phone left or right to aim. Use Practise in Settings to see your power and timing and set full power to suit your wrist. Hold on tight!</p>
   <h3>Motion strike</h3><p>Turn it on in Settings and strike like a real angler: when the float goes under, the rod tip pulls round or a fish takes your fly, yank the phone back towards you or sweep it sideways. The phone buzzes when the hook sets. Too keen or too stiff? Change Strike force and try Test your strike. The Strike button still works.</p>
-  <h3>Tilt</h3><p>Prefer to steer with the phone? Turn on tilt controls in Settings, hold the phone how you like and tap Calibrate. In a fight, tilting left and right moves the rod instead of dragging, and tipping the phone back and forward raises and dips it.</p>
-  <h3>The fight</h3><p>Fish fight longer than they used to and recover if you let the line go slack. When one <b>bolts away from you</b>, the line jolts tight: stop reeling and move the rod with it, then get back to work when it slows. Hold Reel to bring it in; let go to let it run. Drag left and right to move the rod: with a run eases tension, against it tires the fish. Drag up to raise the rod and pile on pressure (it tires the fish faster but the tension climbs); drag down to dip it and give line when it bolts. When a fish jumps, drop the rod tip or it may throw the hook. Too much tension snaps the line; too little and the hook slips. Net it when it's close and tired.</p>
+  <h3>Tilt</h3><p>Prefer to steer with the phone? Turn on tilt controls in Settings, hold the phone how you like and tap Calibrate. In a fight, tilting left and right moves the rod instead of dragging, and tipping the phone back and forward raises and dips it. With tilt on you can press and hold anywhere on the screen to reel.</p>
+  <h3>The fight</h3><p>Fish fight longer than they used to and recover if you let the line go slack. When one <b>bolts away from you</b>, the line jolts tight: stop reeling and move the rod with it, then get back to work when it slows. Hold Reel to bring it in; let go to let it run. Drag left and right to move the rod: with a run eases tension, against it tires the fish. Drag up to raise the rod and pile on pressure (it tires the fish faster but the tension climbs); drag down to dip it and give line when it bolts. When a fish jumps, drop the rod tip or it may throw the hook. The edges of the screen help: a gold glow on the left or right shows which way the fish is heading (red when it bolts), a blue glow at the top means raise the rod and at the bottom means dip it. Too much tension snaps the line; too little and the hook slips. Net it when it's close and tired.</p>
   <h3>Towns and trade</h3><p>Sell your catch in town for K-Buks. Bigger, fresher, better-starred fish pay more. Each village wants something different, like rock, paper, scissors: Willowmere (riverside) pays well for lake fish, Thornmere (lakeside) for sea fish and Saltwick (seaside) for river fish. Each pays less for its own kind. Kingsbridge, the city, pays a fair price for everything, 50% more for rare fish and 25% more for dishes. Regional dishes sell for 30% more away from home. Open the map to see how far everything is. Sell too many of one kind and the price drops for a while. Spend your bucks on bait, lures, line, rods, reels and kit. The shop's gear changes every day.</p><h3>Requests, news and storage</h3><p>Every inn has a request board with new orders every two days. Take on up to three, beat the deadline and get paid, sometimes with a recipe or gear on top. Each town remembers you: good standing means better prices and better orders, and missed deadlines cost you. Other towns' prices are hidden, so read the Kingsbridge Courier or buy a round at the bar to hear what's paying where, when the festivals are on, and where rare fish have been seen. Seasonal fish sell for less in season and more out of it. Your keep net holds 12 slots, and bigger fish take more. Rent a locker at any inn to store fish there, but it stays in that town. Your vehicle's boot adds slots too. Kingsbridge Motors in the city sells cool boxes, a fishing van and a campervan you can sleep in safely anywhere.</p><h3>Boats</h3><p>Boats leave from Saltwick harbour. From fishing level 25 you can hire Jory's boat for six hours in Saltwick Bay, and from 30 out to the Marguerite wreck. From 40 Jory goes out to the Kettle Deeps. From 35 you can buy your own cobble, and from 40 an offshore cruiser that reaches the deeps and has a cabin to sleep in. In the deeps, fish are hauled up from the bottom: tap Pump to lift, then hold Reel as the rod drops. Big game (blue shark, halibut, bluefin tuna) bites from fishing level 45. There's no fire or fresh water at sea, so eat and drink first, and bring sea bait and strong line.</p>
   <h3>Reading the float</h3><p>Fish don't all bite the same. The float can dip, shake, bob or slide, and some fish fake it with a dip that nearly goes under and pops back up. Strike on any of those and you'll spook it. Strike when it goes under, slides away and sinks, or lifts and lies flat on the surface: tench and bream often lift the bait instead of pulling it down.</p>
   <h3>Weather</h3><p>Rain, wind and fog change what bites. Wind drifts your float and fly, catches the line in gusts during a fight and chills you; bass love a blow, fly fishing doesn't. Fog brings out the predators, pike and zander especially, and makes the float harder to see. Rain makes the reel slippery.</p>
