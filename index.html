@@ -366,8 +366,9 @@ function diff(){return DIFFS[(run&&run.diff)||"medium"]||DIFFS.medium;}
 const GRADES={Basic:"var(--muted)",Good:"var(--safe)",Fine:"#7fb3e0",Master:"var(--brass)"};
 const xpToNext=L=>Math.round(50*Math.pow(L,1.6)/10)*10;
 const SEASONS=["Spring","Summer","Autumn","Winter"];
-const VERSION="0.40.0";
+const VERSION="0.41.0";
 const CHANGELOG=[
+  {v: "0.41", date: "27 Nov 2026", title: "Motion strike", items: ["Strike like a real angler: turn on Motion strike in Settings, then yank the phone back or sweep it sideways to set the hook when the float goes under, the rod tip pulls round or a fish takes your fly", "The phone gives a little buzz when the hook sets", "Strike force setting, plus a Test your strike screen that shows how hard you yanked and which way", "The Strike button still works alongside it"]},
   {v: "0.40", date: "26 Nov 2026", title: "K-Buks", items: ["Fish Bucks are now K-Buks (Kb), the Kralnu Games currency, with a new hand-drawn gold coin icon. Your savings carry over exactly as they were"]},
   {v: "0.39", date: "16 Nov 2026", title: "Cards and tiles everywhere", items: ["The cook now has a menu: order fish and chips, stew, a ploughman's or the cook's own special, and eat it by the fire or take it away for your larder", "The cook's recipes are now Lessons, shown as cards", "The tackle shop, lessons, request board, harbour, garage, kit, keep net, locker and home store are all icon cards in a neat grid", "Your bag in the Kit screen is a set of tiles with counts", "Settings are split into four tiles: Controls, Game, Look and feel, and Testing", "Skills are four tiles with your level and progress; tap one for its unlocks"]},
   {v: "0.38.2", date: "16 Nov 2026", title: "Tiles all round", items: ["The Rest, Travel, camp, kitchen and news lists are icon tiles now too, with the time or price in a corner badge", "Travel tiles show just the place name, with what's there underneath"]},
@@ -573,7 +574,8 @@ function panelWaiting(){
   const txt={Float:"Watch the float. Dips, shakes and slides are <b>nibbles</b>, and some fish fake it. Strike when it <b>goes under</b>, or <b>lifts and lies flat</b>.",
     Ledger:"Watch the rod tip. Small taps are <b>nibbles</b>; strike when it <b>pulls right round</b>.",
     Fly:"Watch your fly. Rings nearby are fish <b>nosing it</b>, and some splash at it and miss. Strike the instant it <b>disappears</b>."}[m];
-  $("#panel").innerHTML=`<div class="hint">${txt}</div><div class="controls"><button class="big strike" id="btnStrike" type="button">Strike</button></div>`;
+  const ms=save.settings.motionStrike?`<br><b>Yank the phone back</b> or <b>sweep it sideways</b> to strike.`:"";
+  $("#panel").innerHTML=`<div class="hint">${txt}${ms}</div><div class="controls"><button class="big strike" id="btnStrike" type="button">Strike</button></div>`;
   $("#btnStrike").addEventListener("pointerdown",e=>{e.preventDefault();guardTaps();strike();});
 }
 function bindReel(){const rb=$("#btnReel");
@@ -652,7 +654,7 @@ function landFloat(){
   else{const plan=floatPlan(f,wait,c.method);
     G.float={method:c.method,D:c.D,X:c.aim,t:0,moves:plan.moves,take:plan.take,takeType:plan.takeType,fish:f,dip:0,under:false,win:win*(plan.takeType==="lift"?1.25:1)};}
   if(spot().deep&&q>=0.99&&!odinOn()&&run)G.float.serpent=true;
-  G.lastNibble=-9;
+  G.lastNibble=-9;MS.armed=false;MS.calm=0;
   G.state="waiting";panelWaiting();
 }
 function strike(){
@@ -665,6 +667,7 @@ function strike(){
 function hook(f){
   if(G.float&&G.float.serpent&&serpentHook())return;
   tut("hook");
+  if(save.settings.motionStrike&&navigator.vibrate)try{navigator.vibrate(60);}catch(_){}
   if(spot().deep&&odinOn()&&Math.random()<0.1){lose("You feel a tremor down the line... it snaps, and somewhere far below the Serpent laughs");return;}
   const r=Math.random();const w=f.min+(f.max-f.min)*Math.pow(r,2);const s=(w-f.min)/(f.max-f.min);
   const fl=G.float;const side=spot().snagSide;
@@ -2849,13 +2852,14 @@ const MC={seen:false,rate:0};
 function onMotion(e){const r=e.rotationRate;if(!r)return;MC.seen=true;
   MC.rate=Math.hypot(r.alpha||0,r.beta||0,r.gamma||0);
   const m=G.mcast;if(m){const t=performance.now();if(MC.rate>m.peak){m.peak=MC.rate;m.tPeak=t;}
-    if(TILT.beta!=null){m.swing=Math.max(m.swing,Math.abs(TILT.beta-m.beta0));}}}
+    if(TILT.beta!=null){m.swing=Math.max(m.swing,Math.abs(TILT.beta-m.beta0));}}
+  motionStrikeTick(e,r);}
 function startMotion(){
   const go=()=>{window.addEventListener("devicemotion",onMotion);startTilt();};
   if(typeof DeviceMotionEvent!=="undefined"&&typeof DeviceMotionEvent.requestPermission==="function"){
     return DeviceMotionEvent.requestPermission().then(r=>{if(r==="granted"){go();return true;}return false;}).catch(()=>false);}
   go();return Promise.resolve(true);}
-if(save.settings.motionCast)startMotion();
+if(save.settings.motionCast||save.settings.motionStrike)startMotion();
 function flickMax(){return save.settings.flickMax||480;}
 function mcastBegin(){G.mcast={t0:performance.now(),peak:0,tPeak:0,swing:0,beta0:TILT.beta};}
 // Work out a motion cast from the flick. Returns {p,q,aim} or {why} if it wasn't a cast.
@@ -2875,6 +2879,36 @@ function drawMotionCast(){const m=G.mcast,bw=W*0.62,bx=(W-bw)/2,by=H-34,p=clamp(
   ctx.font="700 12px 'Alegreya Sans', sans-serif";ctx.fillStyle="#f0e7d0";
   ctx.fillText(m.peak<flickMax()*0.18?"Swing back… then flick and let go":"Let go now!",bx,by-18);
   ctx.fillStyle="#a7bbad";ctx.font="700 11px 'Alegreya Sans', sans-serif";ctx.fillText(`POWER ${Math.round(p*100)}%`,bx,by-5);}
+/* ---------- Motion strike: yank the phone back or sweep it sideways to set the hook ---------- */
+// Arms once the phone has been still for a moment (so a flick cast's follow-through can't strike),
+// then a sharp turn (rotation rate) or jolt (acceleration) past the strike force strikes.
+// Yank back = mostly beta (top of the phone tipping towards you); side sweep = mostly alpha/gamma.
+const MS={armed:false,calm:0,test:null};
+function strikeNeed(){return Math.max(150,flickMax()*0.4)*(save.settings.strikeForce||1);}
+function strikeJolt(){return 16*(save.settings.strikeForce||1);}
+function strikeKind(r){return Math.abs(r.beta||0)>=Math.max(Math.abs(r.alpha||0),Math.abs(r.gamma||0))?"Yank back":"Side sweep";}
+function motionStrikeTick(e,r){
+  const testing=!!MS.test;
+  if(!testing&&(!save.settings.motionStrike||G.state!=="waiting"||!G.float||G.float.method==="Spinning"))return;
+  const now=performance.now(),rate=MC.rate,a=e.acceleration,acc=a?Math.hypot(a.x||0,a.y||0,a.z||0):0;
+  if(rate<70&&acc<5){if(!MS.calm)MS.calm=now;if(now-MS.calm>250)MS.armed=true;return;}
+  MS.calm=0;
+  if(!MS.armed)return;
+  if(testing){MS.test.peak=Math.max(MS.test.peak,rate);MS.test.acc=Math.max(MS.test.acc,acc);}
+  if(rate<strikeNeed()&&acc<strikeJolt())return;
+  MS.armed=false;
+  if(testing){MS.test.hit({rate,acc,kind:strikeKind(r)});return;}
+  if(G.float.t<0.6)return;
+  strike();}
+function strikePractice(onBack){
+  const draw=(last)=>{showOverlay(`<h2>Test your strike</h2><p class="note">Hold the phone like a rod, keep it still for a moment, then yank it back towards you or sweep it sideways, like setting the hook. Keep a firm grip.</p>
+    <div class="stats"><div><small>Strike</small><b>${last?last.kind:"—"}</b></div><div><small>Turn</small><b>${last?Math.round(last.rate)+"°/s":"—"}</b></div><div><small>Needs</small><b>${Math.round(strikeNeed())}°/s</b></div></div>
+    <p class="note" id="spMsg">${last?"Strike! That would set the hook.":MC.seen?"Waiting for your strike…":"No motion reading yet. Give the phone a little shake."}</p>
+    <div class="controls"><button class="big ghost" id="spBack" type="button" style="flex:1">Back</button></div>`);
+    $("#spBack").onclick=()=>{MS.test=null;onBack();};};
+  MS.armed=false;MS.calm=0;
+  MS.test={peak:0,acc:0,hit:(r)=>{if(navigator.vibrate)try{navigator.vibrate(60);}catch(_){}draw(r);}};
+  draw(null);}
 // Practice: flick as often as you like and see power, timing and speed; set full power to suit your wrist
 function flickPractice(onBack){
   let last=null;
@@ -3333,6 +3367,7 @@ function howTo(onBack){
     <dt>Spinning</dt><dd>Hold to retrieve. Fish hit a moving lure, and the hook sets itself.</dd>
     <dt>Fly</dt><dd>Short casts. Strike the instant a fish rises. On the river the fly drifts downstream.</dd></dl>
   <h3>Motion casting</h3><p>Turn it on in Settings and a Hold to cast button appears. Hold it, swing the phone back over your shoulder, then flick it forward and let go. The faster the flick, the further it goes; let go just as the flick peaks for a clean cast; tilt the phone left or right to aim. Use Practise in Settings to see your power and timing and set full power to suit your wrist. Hold on tight!</p>
+  <h3>Motion strike</h3><p>Turn it on in Settings and strike like a real angler: when the float goes under, the rod tip pulls round or a fish takes your fly, yank the phone back towards you or sweep it sideways. The phone buzzes when the hook sets. Too keen or too stiff? Change Strike force and try Test your strike. The Strike button still works.</p>
   <h3>Tilt</h3><p>Prefer to steer with the phone? Turn on tilt controls in Settings, hold the phone how you like and tap Calibrate. In a fight, tilting left and right moves the rod instead of dragging.</p>
   <h3>The fight</h3><p>Fish fight longer than they used to and recover if you let the line go slack. When one <b>bolts away from you</b>, the line jolts tight: stop reeling and move the rod with it, then get back to work when it slows. Hold Reel to bring it in; let go to let it run. Drag left and right to move the rod: with a run eases tension, against it tires the fish. Too much tension snaps the line; too little and the hook slips. Net it when it's close and tired.</p>
   <h3>Towns and trade</h3><p>Sell your catch in town for K-Buks. Bigger, fresher, better-starred fish pay more. Each village wants something different, like rock, paper, scissors: Willowmere (riverside) pays well for lake fish, Thornmere (lakeside) for sea fish and Saltwick (seaside) for river fish. Each pays less for its own kind. Kingsbridge, the city, pays a fair price for everything, 50% more for rare fish and 25% more for dishes. Regional dishes sell for 30% more away from home. Open the map to see how far everything is. Sell too many of one kind and the price drops for a while. Spend your bucks on bait, lures, line, rods, reels and kit. The shop's gear changes every day.</p><h3>Requests, news and storage</h3><p>Every inn has a request board with new orders every two days. Take on up to three, beat the deadline and get paid, sometimes with a recipe or gear on top. Each town remembers you: good standing means better prices and better orders, and missed deadlines cost you. Other towns' prices are hidden, so read the Kingsbridge Courier or buy a round at the bar to hear what's paying where, when the festivals are on, and where rare fish have been seen. Seasonal fish sell for less in season and more out of it. Your keep net holds 12 slots, and bigger fish take more. Rent a locker at any inn to store fish there, but it stays in that town. Your vehicle's boot adds slots too. Kingsbridge Motors in the city sells cool boxes, a fishing van and a campervan you can sleep in safely anywhere.</p><h3>Boats</h3><p>Boats leave from Saltwick harbour. From fishing level 25 you can hire Jory's boat for six hours in Saltwick Bay, and from 30 out to the Marguerite wreck. From 40 Jory goes out to the Kettle Deeps. From 35 you can buy your own cobble, and from 40 an offshore cruiser that reaches the deeps and has a cabin to sleep in. In the deeps, fish are hauled up from the bottom: tap Pump to lift, then hold Reel as the rod drops. Big game (blue shark, halibut, bluefin tuna) bites from fishing level 45. There's no fire or fresh water at sea, so eat and drink first, and bring sea bait and strong line.</p>
@@ -3349,7 +3384,7 @@ function howTo(onBack){
   $("#hBack").onclick=onBack;
 }
 // Settings: four tiles, each showing its own rows. Rows are sorted into sections by the controls they hold.
-const SET_SEC={sens:"ctrl",mcOn:"ctrl",mcMsg:"ctrl",mcPrac:"ctrl",tiltOn:"ctrl",tiltMsg:"ctrl",tiltNow:"ctrl",tiltRange:"ctrl",tiltCal:"ctrl",tiltRv:"ctrl",
+const SET_SEC={sens:"ctrl",mcOn:"ctrl",mcMsg:"ctrl",mcPrac:"ctrl",tiltOn:"ctrl",tiltMsg:"ctrl",tiltNow:"ctrl",tiltRange:"ctrl",tiltCal:"ctrl",tiltRv:"ctrl",msOn:"ctrl",msMsg:"ctrl",msForce:"ctrl",msForceV:"ctrl",msTest:"ctrl",
   diffSel:"game",diffNote:"game",tuReplay:"game",evts:"game",toHC:"game",lbShare:"game",rvArt:"look",trAnim:"look",unl:"test",dbg:"test",strict:"test",strictv:"test"};
 const SET_TILES=[["ctrl","🎮","Controls"],["game","🎲","Game"],["look","🎨","Look and feel"],["test","🧪","Testing"]];
 let setSec=null;
@@ -3389,6 +3424,11 @@ function settingsScreenRaw(onBack){
   <div class="row"><label for="mcOn">Cast by flicking the phone</label><input id="mcOn" type="checkbox" ${save.settings.motionCast?"checked":""}></div>
   <p class="note" id="mcMsg">Hold the Cast button, swing the phone back, flick it forward and let go. A faster flick casts further, letting go as the flick peaks makes a clean cast, and tilting left or right aims. Swiping still works too. Keep a firm grip.</p>
   <div class="row"><button class="iconbtn" id="mcPrac" type="button">Practise and set your flick</button></div>
+  <h3>Motion strike</h3>
+  <div class="row"><label for="msOn">Strike by yanking the phone</label><input id="msOn" type="checkbox" ${save.settings.motionStrike?"checked":""}></div>
+  <p class="note" id="msMsg">When the float goes under, the rod tip pulls round or a fish takes your fly, yank the phone back towards you or sweep it sideways to set the hook. The Strike button still works too.</p>
+  <div class="row"><label for="msForce">Strike force <b id="msForceV">${(save.settings.strikeForce||1)<0.85?"Light":(save.settings.strikeForce||1)>1.2?"Firm":"Normal"}</b></label><input id="msForce" type="range" min="0.6" max="1.6" step="0.1" value="${save.settings.strikeForce||1}"></div>
+  <div class="row"><button class="iconbtn" id="msTest" type="button">Test your strike</button></div>
   <h3>Tilt controls</h3>
   <div class="row"><label for="tiltOn">Tilt the phone to move the rod</label><input id="tiltOn" type="checkbox" ${save.settings.tilt?"checked":""}></div>
   <p class="note" id="tiltMsg">In a fight, tilt left and right instead of dragging. Hold the phone how you normally would and tap Calibrate first. Right now: <b id="tiltNow">${TILT.seen?Math.round(TILT.now-(save.settings.tiltZero||0))+"°":"no reading yet"}</b></p>
@@ -3399,6 +3439,11 @@ function settingsScreenRaw(onBack){
   $("#mcOn").onchange=e=>{const on=e.target.checked;if(!on){save.settings.motionCast=false;persist();return;}
     startMotion().then(ok=>{if(!ok){e.target.checked=false;$("#mcMsg").textContent="Your phone didn't allow motion access, so motion casting can't work. Check your browser's motion sensor permission.";return;}
       save.settings.motionCast=true;persist();setTimeout(()=>{if(!MC.seen)$("#mcMsg").textContent="No motion sensor reading. This device may not have one (most computers don't). Give the phone a little shake and check again.";},1500);});};
+  $("#msOn").onchange=e=>{const on=e.target.checked;if(!on){save.settings.motionStrike=false;persist();return;}
+    startMotion().then(ok=>{if(!ok){e.target.checked=false;$("#msMsg").textContent="Your phone didn't allow motion access, so motion strike can't work. Check your browser's motion sensor permission.";return;}
+      save.settings.motionStrike=true;persist();setTimeout(()=>{if(!MC.seen)$("#msMsg").textContent="No motion sensor reading. This device may not have one (most computers don't). Give the phone a little shake and check again.";},1500);});};
+  $("#msForce").oninput=e=>{const v=+e.target.value;save.settings.strikeForce=v;$("#msForceV").textContent=v<0.85?"Light":v>1.2?"Firm":"Normal";persist();};
+  $("#msTest").onclick=()=>{startMotion();strikePractice(()=>settingsScreen(onBack,"ctrl"));};
   $("#mcPrac").onclick=()=>{startMotion();flickPractice(()=>settingsScreen(onBack,"ctrl"));};
   $("#tiltOn").onchange=e=>{const on=e.target.checked;
     if(!on){save.settings.tilt=false;persist();return;}
