@@ -28,9 +28,17 @@ Live at kralnugames.com (GitHub Pages from this repo). Design notes live in the 
 - Rod raised: +32% pull, more stamina drain, shorter runs; dipped: −38% pull, softer bolt jolts, slack risk.
 - Edge glows: sides gold/red = fish heading; top/bottom blue = raise/dip hint.
 
-## Sound (v0.44)
-- `SND` engine near the top of the script; all synthesised with Web Audio (no files). `SND.tick(dt)` runs every frame from `frame()`.
-- Volumes: `save.settings.sfxVol` (default 0.8) and `ambVol` (default 0.6), in Settings → Sound and look.
+## Sound (v0.45)
+- `SND` engine near the top of the script. Synthesised Web Audio sounds (v0.44) are the fallback; recorded sounds and music from the private **kralnu-vault** (Tight Lines kit) play on top once loaded.
+- Recorded audio lives in `audio/v1/*.pak`: scrambled packs, because most sounds are paid (GameDev Market licence: ship inside the game, never as loose files). **Never commit raw .ogg/.wav from the vault to this public repo.**
+  - Rebuild with `python3 tools/build-audio.py ../kralnu-vault/kits/tight-lines` (needs ffmpeg). It levels every sound's loudness and writes `sfx.pak` (20 effects + ambience loops, 3.6 MB) and one `m_<track>.pak` per music track.
+  - If a pack's contents change, bump the folder to `audio/v2/`, update `readPak`'s path and `AUDIO` cache name in `sw.js` so players get the new files.
+- Effects: plop (cast lands), bubbles (take), small splash (hook), jump splash by fish weight (<2 light, <8 heavy, else dive), flap on landing, coin + fill, level-up jingle, bonus fanfare (new species / PB / legend), bag thump into keep net, dock creak on boats. Reel ratchet, drag, line creak, snap, nibble plip, fire, bell and wildlife chirps stay synthesised.
+- Ambience loops: lake lapping, sea, rain, woodland rain with birds (day, inland), birdsong (day, inland). The river keeps its synth babble (no river recording in the kit).
+- Music (Andrey Sitkov): menu_theme (title), town (inn), evening (home, dusk, night), storm (rain/wind), river (river by day), lake_day (lake/coast by day), big_catch_tension (fighting a Very rare / Legendary / legend). Each track is fetched only when first needed and streamed through an `<audio>` element (decoding whole tracks would eat phone memory); 3 s crossfades.
+- Volumes: `save.settings.musVol` (default 0.45), `sfxVol` (0.8), `ambVol` (0.6). Music at 0% downloads nothing.
+- `sw.js`: `sfx.pak` is saved on install; music is saved the first time each track plays. Audio uses its own cache (`tightlines-audio-v1`) that survives game updates.
+- Known limits: volume balance was set by measuring loudness, not by ear, so it needs a listen on a real phone. iPhone Safari may not play Ogg files, in which case it falls back to synth effects and no music (Android is fine). Unused kit sound: `reel_tick_loop_standin` (the synth reel follows the line tension better) and `boat_paddle` (packed, not yet hooked up).
 
 ## Still to do (Phase 6)
 - Tune the fight from a real phone test session (consider a "how it got away" log).

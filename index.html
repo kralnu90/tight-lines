@@ -371,8 +371,9 @@ function diff(){return DIFFS[(run&&run.diff)||"medium"]||DIFFS.medium;}
 const GRADES={Basic:"var(--muted)",Good:"var(--safe)",Fine:"#7fb3e0",Master:"var(--brass)"};
 const xpToNext=L=>Math.round(50*Math.pow(L,1.6)/10)*10;
 const SEASONS=["Spring","Summer","Autumn","Winter"];
-const VERSION="0.44.1";
+const VERSION="0.45";
 const CHANGELOG=[
+  {v: "0.45", date: "3 Dec 2026", title: "Music and real sounds", items: ["Tight Lines has music! Gentle acoustic tunes on the river and lake, a cosy country tune at the inn, quieter evening music at dusk and night, moodier music in rain and wind, and a tense score when you hook something very rare or legendary. Tracks fade into each other as you move around", "Recorded sounds: the float plops in, a taking fish bubbles, jumping fish splash (bigger fish, bigger splash), landed fish flap, coins chink and fish thump into the keep net", "A level-up jingle when your fishing level goes up, and a fanfare for new species, personal bests and legends", "Real lapping water at the lake, waves at the coast, birdsong by day, rain in the woods, and a creaking boat", "New Music volume in Settings (Sound and look). Turn it to 0% and no music is downloaded at all", "The music and recorded sounds download the first time they're needed, then work offline"]},
   {v: "0.44.1", date: "27 Nov 2026", title: "Better water", items: ["The water no longer sounds like hiss: the river babbles, the lake laps gently and the waves are softer, all much quieter so you can hear the fishing"]},
   {v: "0.44", date: "27 Nov 2026", title: "Sound, credits and a tidier menu", items: ["Tight Lines has sound! The cast whooshes and the reel zings, the float plops in, nibbles plip and a fish taking the bait bloops", "In a fight the reel ticks faster as the tension builds, the drag screams when a fish takes line, the line creaks when it's close to snapping and jumping fish splash", "Each place sounds like itself: the river runs, the lake laps, waves roll in at the coast and the boat creaks. Birds by day, gulls by the sea, crickets and owls at night, rain and wind with the weather, and a crackling campfire", "The inn has a doorbell, a crackling fire and the murmur of the bar. Sales ring up with a coin chime", "Effects and ambience volumes in Settings (Sound and look)", "The title screen is tidier: How to play, What's new, Credits, Review, Support and Get latest version now live under More", "New Credits, Review and Support screens"]},
   {v: "0.43.2", date: "27 Nov 2026", title: "Time to settle in", items: ["No more instant snaps: for the first few seconds of a fight the line can't break and the pressure builds up gradually, so you can get your bearings", "A strike that leaves the phone tipped back no longer shoves the rod straight up into a snap", "The line now has to be overloaded for a little longer before it breaks, so the red warning gives you time to ease off"]},
@@ -407,13 +408,52 @@ let save={settings:{sens:1,debug:false,strict:1,unlockAll:false}};
 try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);save.settings=Object.assign(save.settings,s.settings||{});
   if(s.tuneV!==4){save.settings.unlockAll=false;}}}catch(e){}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify({settings:save.settings,tuneV:4}));}catch(e){}}
-/* ---------- Sound: everything is synthesised with Web Audio, so it works offline with no sound files ----------
-   Two volumes in Settings: Effects (casts, reel, splashes, coins) and Ambience (water, birds, weather, the inn).
+/* ---------- Sound: recorded sounds and music (v0.45) on top of a synthesised Web Audio engine ----------
+   Recorded effects, ambience loops and music live in scrambled packs in audio/v1/ (built by tools/build-audio.py from
+   the private kralnu-vault; most are licensed, so they never ship as loose files). Until a pack has loaded, or if it
+   can't, the synthesised version of each sound plays instead, so the game is never silent.
+   Three volumes in Settings: Music, Effects (casts, reel, splashes, coins) and Ambience (water, birds, weather, the inn).
    SND.tick(dt) runs every frame: it keeps the ambience matched to where you are and plays the fight's reel, drag and creaks. */
 const SND=(()=>{
-  let ac=null,fx=null,amb=null,noise=null,brown=null,beds={},t=0,lastScene="",wasState="",lastAir=0;
+  let ac=null,fx=null,amb=null,mus=null,noise=null,brown=null,beds={},t=0,lastScene="",wasState="",lastAir=0;
   const ev={bird:2,cricket:0,crack:0,gull:5,owl:20,creakBoat:8,reel:0,drag:0,creak:0,murmur:0,lap:0};
-  const vol=k=>{const v=save.settings[k];return v==null?(k==="sfxVol"?0.8:0.6):v;};
+  const vol=k=>{const v=save.settings[k];return v==null?(k==="sfxVol"?0.8:k==="musVol"?0.45:0.6):v;};
+  // ---- recorded sounds: packs are "TLPK" + scrambled (index length, JSON index, data); index = name -> [offset, length, gain] ----
+  const PK=Array.from("TightLines-Kralnu",c=>c.charCodeAt(0)),smp={},sb={},trk={},trkLoading={};let musWant="",musCur=null;
+  async function readPak(file,raw){const r=await fetch("audio/v1/"+file);if(!r.ok)throw new Error(file+" "+r.status);
+    const u=new Uint8Array(await r.arrayBuffer());if(u[0]!==84||u[1]!==76||u[2]!==80||u[3]!==75)throw new Error(file+" is not a sound pack");
+    for(let i=4,L=PK.length;i<u.length;i++)u[i]^=PK[(i-4)%L];
+    const n=new DataView(u.buffer).getUint32(4,true),idx=JSON.parse(new TextDecoder().decode(u.subarray(8,8+n))),base=8+n,out={};
+    await Promise.all(Object.keys(idx).map(k=>{const [o,l,g]=idx[k],bytes=u.slice(base+o,base+o+l);
+      if(raw){out[k]={bytes,g};return null;}
+      return new Promise(res=>ac.decodeAudioData(bytes.buffer,b=>{out[k]={b,g};res();},e=>{console.warn("Tight Lines: couldn't decode "+k,e);res();}));}));
+    return out;}
+  function loadSfx(){readPak("sfx.pak").then(o=>{Object.assign(smp,o);startLoops();})
+    .catch(e=>console.warn("Tight Lines: recorded sounds unavailable, using synthesised ones",e));}
+  const has=k=>!!smp[k];
+  function play(k,v,o){const s=smp[k];if(!s||!ac)return null;o=o||{};const src=ac.createBufferSource();src.buffer=s.b;if(o.rate)src.playbackRate.value=o.rate;
+    const g=ac.createGain();g.gain.value=v*s.g;src.connect(g);g.connect(o.dest||fx);src.start(now()+(o.when||0));return src;}
+  // looping ambience beds (lake lapping, sea, rain, birdsong); each starts silent and setSB fades it in and out
+  function startLoops(){["lakeLoop","rainLoop","seaLoop","birdsLoop","rainForest"].forEach(k=>{const s=smp[k];if(!s||sb[k])return;
+    const src=ac.createBufferSource();src.buffer=s.b;src.loop=true;const g=ac.createGain();g.gain.value=0;src.connect(g);g.connect(amb);
+    src.start(0,Math.random()*s.b.duration);sb[k]={g,base:s.g};});}
+  function setSB(k,v){const b=sb[k];if(b)b.g.gain.setTargetAtTime(v*b.base,now(),0.8);}
+  // music: each track is its own pack, fetched only when first needed and streamed through an <audio> element
+  // (decoding whole tracks would use hundreds of MB on a phone). Tracks crossfade over 3 seconds.
+  function wantMusic(k){if(k===musWant)return;musWant=k;
+    if(!k){fadeMusic(null);return;}
+    if(trk[k]){fadeMusic(k);return;}
+    if(trkLoading[k])return;trkLoading[k]=1;
+    readPak("m_"+k+".pak",true).then(o=>{const e=o[k];trk[k]={url:URL.createObjectURL(new Blob([e.bytes],{type:"audio/ogg"})),g:e.g};if(musWant===k)fadeMusic(k);})
+      .catch(e=>console.warn("Tight Lines: music track "+k+" unavailable",e)).finally(()=>{trkLoading[k]=0;});}
+  function fadeMusic(k){const T=now(),old=musCur;
+    if(old){old.g.gain.cancelScheduledValues(T);old.g.gain.setValueAtTime(old.g.gain.value,T);old.g.gain.linearRampToValueAtTime(0,T+3);
+      setTimeout(()=>{try{old.a.pause();old.n.disconnect();old.g.disconnect();}catch(_){}},3200);}
+    musCur=null;if(!k)return;
+    const a=new Audio();a.src=trk[k].url;a.loop=true;let n;try{n=ac.createMediaElementSource(a);}catch(_){return;}
+    const g=ac.createGain();g.gain.value=0;n.connect(g);g.connect(mus);
+    a.play().then(()=>{g.gain.setValueAtTime(0,now());g.gain.linearRampToValueAtTime(trk[k].g,now()+3);}).catch(()=>{});
+    musCur={a,n,g,k};}
   function mkNoise(sec,br){const n=ac.sampleRate*sec,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);let l=0;
     for(let i=0;i<n;i++){const w=Math.random()*2-1;if(br){l=(l+0.02*w)/1.02;d[i]=l*3.5;}else d[i]=w;}return b;}
   function bed(name,buf,type,freq,q){const s=ac.createBufferSource();s.buffer=buf;s.loop=true;s.loopStart=Math.random();
@@ -421,14 +461,16 @@ const SND=(()=>{
     s.connect(f);f.connect(g);g.connect(amb);s.start(0,Math.random()*1.5);beds[name]={f,g};}
   function init(){if(ac)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
     try{ac=new C();}catch(_){ac=null;return;}
-    fx=ac.createGain();amb=ac.createGain();fx.connect(ac.destination);amb.connect(ac.destination);setVols();
-    noise=mkNoise(2,false);brown=mkNoise(4,true);
+    fx=ac.createGain();amb=ac.createGain();mus=ac.createGain();fx.connect(ac.destination);amb.connect(ac.destination);mus.connect(ac.destination);setVols();
+    noise=mkNoise(2,false);brown=mkNoise(4,true);loadSfx();
     bed("water",brown,"lowpass",600);bed("waves",brown,"lowpass",900);bed("wind",noise,"bandpass",500,0.7);
     bed("rain",noise,"highpass",1800);bed("murmur",brown,"bandpass",420,0.9);}
   function unlock(){init();if(ac&&ac.state==="suspended")ac.resume().catch(()=>{});}
   ["pointerdown","keydown","touchstart"].forEach(e=>window.addEventListener(e,unlock,{capture:true,passive:true}));
-  document.addEventListener("visibilitychange",()=>{if(!ac)return;if(document.hidden)ac.suspend().catch(()=>{});else ac.resume().catch(()=>{});});
-  function setVols(){if(!ac)return;fx.gain.value=vol("sfxVol");amb.gain.value=vol("ambVol")*0.9;}
+  document.addEventListener("visibilitychange",()=>{if(!ac)return;
+    if(document.hidden){ac.suspend().catch(()=>{});if(musCur)musCur.a.pause();}
+    else{ac.resume().catch(()=>{});if(musCur)musCur.a.play().catch(()=>{});}});
+  function setVols(){if(!ac)return;fx.gain.value=vol("sfxVol");amb.gain.value=vol("ambVol")*0.9;mus.gain.value=vol("musVol")*0.8;}
   const now=()=>ac.currentTime;
   const ok=()=>ac&&ac.state==="running"&&vol("sfxVol")>0;
   // building blocks
@@ -444,17 +486,25 @@ const SND=(()=>{
   const click=(f,p)=>burst(0.018,"bandpass",f,6,p);
   // one-shot effects
   const S={
-    tap(){if(!ok())return;tone(900,0.04,"triangle",0.04);},
+    tap(){if(!ok())return;if(has("click"))play("click",0.3);else tone(900,0.04,"triangle",0.04);},
     cast(p){if(!ok())return;burst(0.35,"bandpass",500,1.2,0.25,0,2600);for(let i=0;i<10+p*14;i++)click(3200-i*40,0.06*(1-i/30),i*0.03);},
-    plop(d){if(!ok())return;const k=1-clamp(d/60,0,0.8);tone(520,0.12,"sine",0.18*k,0,140);burst(0.18,"lowpass",900,0,0.22*k,0.01);},
+    plop(d){if(!ok())return;const k=1-clamp(d/60,0,0.8);if(has("plop"))play("plop",0.5*k,{rate:0.92+Math.random()*0.16});
+      else{tone(520,0.12,"sine",0.18*k,0,140);burst(0.18,"lowpass",900,0,0.22*k,0.01);}},
     plip(){if(!ok())return;tone(700,0.07,"sine",0.06,0,260);},
-    take(){if(!ok())return;tone(260,0.18,"sine",0.22,0,90);burst(0.25,"lowpass",700,0,0.25,0.02);},
-    hook(){if(!ok())return;tone(120,0.16,"sine",0.35,0,60);burst(0.35,"bandpass",1200,0.8,0.3,0.03,500);for(let i=0;i<8;i++)click(2600,0.07,0.05+i*0.022);},
-    splash(){if(!ok())return;burst(0.5,"bandpass",1400,0.6,0.35,0,400);burst(0.3,"lowpass",500,0,0.25,0.12);},
+    take(){if(!ok())return;tone(260,0.18,"sine",0.22,0,90);if(has("bubbles"))play("bubbles",0.3,{rate:0.9+Math.random()*0.2});else burst(0.25,"lowpass",700,0,0.25,0.02);},
+    hook(){if(!ok())return;tone(120,0.16,"sine",0.35,0,60);if(has("splashS"))play("splashS",0.35,{rate:1.1});else burst(0.35,"bandpass",1200,0.8,0.3,0.03,500);for(let i=0;i<8;i++)click(2600,0.07,0.05+i*0.022);},
+    // a jumping fish: bigger fish, bigger splash
+    splash(w){if(!ok())return;const k=(w||1)<2?"splashL":(w||1)<8?"splashM":"splashD";
+      if(has(k))play(k,0.6,{rate:0.94+Math.random()*0.12});else{burst(0.5,"bandpass",1400,0.6,0.35,0,400);burst(0.3,"lowpass",500,0,0.25,0.12);}},
     snap(){if(!ok())return;burst(0.06,"highpass",3000,0,0.6);tone(1400,0.35,"triangle",0.12,0.01,300);},
     lose(){if(!ok())return;tone(330,0.25,"sine",0.12,0,180);tone(220,0.35,"sine",0.1,0.18,130);},
-    catch(){if(!ok())return;burst(0.4,"bandpass",1000,0.7,0.3,0,350);[659,880,1175].forEach((f,i)=>tone(f,0.5,"sine",0.12,0.25+i*0.1));},
-    coin(){if(!ok())return;tone(1568,0.25,"square",0.05,0);tone(2093,0.4,"square",0.05,0.07);tone(2637,0.5,"sine",0.06,0.07);},
+    catch(){if(!ok())return;if(has("flap"))play("flap",0.5);else burst(0.4,"bandpass",1000,0.7,0.3,0,350);[659,880,1175].forEach((f,i)=>tone(f,0.5,"sine",0.1,0.25+i*0.1));},
+    coin(){if(!ok())return;if(has("coin")){play("coin",0.5);if(has("fill"))play("fill",0.25,{when:0.08});return;}
+      tone(1568,0.25,"square",0.05,0);tone(2093,0.4,"square",0.05,0.07);tone(2637,0.5,"sine",0.06,0.07);},
+    // catch extras (recorded only): a fishing level up, a new species / personal best / legend, and the fish going in the keep net
+    levelUp(when){if(!ok()||!has("levelup"))return;play("levelup",0.5,{when});},
+    bonus(when){if(!ok()||!has("bonus"))return;play("bonus",0.45,{when});},
+    bag(when){if(!ok()||!has("bag"))return;play("bag",0.4,{when});},
     fire(){if(!ok())return;burst(0.6,"bandpass",300,0.7,0.3,0,1200);for(let i=0;i<6;i++)burst(0.03,"highpass",2000+Math.random()*2000,0,0.18,0.3+Math.random()*0.8);},
     bell(){if(!ok())return;[1320,1980].forEach((f,i)=>{tone(f,1.1,"sine",0.07,i*0.012);tone(f*2.76,0.5,"sine",0.02,i*0.012);});}
   };
@@ -470,7 +520,8 @@ const SND=(()=>{
     const g=ac.createGain(),w=now();g.gain.setValueAtTime(0.0001,w);g.gain.exponentialRampToValueAtTime(peak,w+att);g.gain.exponentialRampToValueAtTime(0.0001,w+att+dec);
     s.connect(f);f.connect(g);g.connect(amb);s.start(w,Math.random()*3);s.stop(w+att+dec+0.05);}
   function crackle(){ambBurst(0.025+Math.random()*0.03,"highpass",1500+Math.random()*3000,0,0.08+Math.random()*0.1);}
-  function creakBoat(){const s=ac.createOscillator();s.type="sawtooth";const f=ac.createBiquadFilter();f.type="bandpass";f.frequency.value=700;f.Q.value=8;const g=ac.createGain(),w=now();
+  function creakBoat(){if(has("creak")){play("creak",0.22,{rate:0.75+Math.random()*0.35,dest:amb});return;}
+    const s=ac.createOscillator();s.type="sawtooth";const f=ac.createBiquadFilter();f.type="bandpass";f.frequency.value=700;f.Q.value=8;const g=ac.createGain(),w=now();
     s.frequency.setValueAtTime(70,w);s.frequency.linearRampToValueAtTime(95,w+0.6);g.gain.setValueAtTime(0.0001,w);g.gain.exponentialRampToValueAtTime(0.03,w+0.1);g.gain.exponentialRampToValueAtTime(0.0001,w+0.7);
     s.connect(f);f.connect(g);g.connect(amb);s.start(w);s.stop(w+0.75);}
   function setBed(n,v,f){const b=beds[n];if(!b)return;b.g.gain.setTargetAtTime(v,now(),0.6);if(f)b.f.frequency.setTargetAtTime(f,now(),0.6);}
@@ -484,16 +535,25 @@ const SND=(()=>{
     if(sc==="spot"){if(sp.water==="River"){water=0.06;wf=420;kind="river";}else if(sp.water==="Lake"){water=0.025;wf=280;kind="lake";}
       else{const sw=Math.pow(0.5+0.5*Math.sin(t*2*Math.PI/8),3);waves=(sp.boat?0.16:0.2)*(0.15+0.85*sw);water=0.02;wf=300;kind="sea";}}
     else if(sc==="title"){water=0.03;wf=380;kind="river";}else if(sc==="home"){water=0.012;wf=260;}
-    setBed("water",water*(0.8+0.2*Math.sin(t*0.5)),wf+Math.sin(t*0.7)*40);setBed("waves",waves,350+500*waves/0.2);
+    // recorded loops take over from the synth where they exist (the river keeps its synth babble: there's no river recording)
+    const recLake=!!sb.lakeLoop,recSea=!!sb.seaLoop,recRain=!!sb.rainLoop,recBirds=!!sb.birdsLoop;
+    setBed("water",water*(0.8+0.2*Math.sin(t*0.5)),wf+Math.sin(t*0.7)*40);setBed("waves",recSea?0:waves,350+500*waves/0.2);
+    setSB("lakeLoop",kind==="lake"?0.55:0);setSB("seaLoop",kind==="sea"?(sp.boat?0.45:0.6):0);
     if(kind==="river"){ev.lap-=dt;while(ev.lap<0){bubble(sc==="title"?0.008:0.016,350,1300);ev.lap+=0.025+Math.random()*0.07;}}
-    else if(kind==="lake"){ev.lap-=dt;if(ev.lap<0){swell(0.05,320,0.35,0.9);if(Math.random()<0.5)for(let i=0;i<3;i++)bubble(0.012,300,800);ev.lap=1.6+Math.random()*2.8;}}
-    else if(kind==="sea"){ev.lap-=dt;if(ev.lap<0){for(let i=0;i<4;i++)bubble(0.008,500,1600);ev.lap=0.3+Math.random()*0.8;}}
+    else if(kind==="lake"&&!recLake){ev.lap-=dt;if(ev.lap<0){swell(0.05,320,0.35,0.9);if(Math.random()<0.5)for(let i=0;i<3;i++)bubble(0.012,300,800);ev.lap=1.6+Math.random()*2.8;}}
+    else if(kind==="sea"){ev.lap-=dt;if(ev.lap<0){for(let i=0;i<4;i++)bubble(recSea?0.004:0.008,500,1600);ev.lap=0.3+Math.random()*0.8;}}
     setBed("wind",wind&&outside?0.22:outside?0.03:0,380+220*Math.sin(t*0.4)+120*Math.sin(t*1.3));
-    setBed("rain",rain?(outside?0.2:0.05):0);setBed("murmur",sc==="inn"?0.16+0.06*Math.sin(t*0.9)*Math.sin(t*2.3):0);
+    // rain: woodland rain with birds by day at the river and lake, plain rain everywhere else (muffled indoors)
+    const forestRain=rain&&outside&&!night&&sc==="spot"&&!sp.salt&&!!sb.rainForest;
+    setSB("rainForest",forestRain?0.6:0);setSB("rainLoop",rain&&!forestRain?(outside?0.5:0.12):0);
+    setBed("rain",rain&&!recRain?(outside?0.2:0.05):0);setBed("murmur",sc==="inn"?0.16+0.06*Math.sin(t*0.9)*Math.sin(t*2.3):0);
+    // birdsong loop by day inland (gulls stay at the coast); the synth chirps fill in if it hasn't loaded
+    const birdsOn=outside&&!rain&&!night&&!(sc==="spot"&&(sp.boat||sp.salt));
+    setSB("birdsLoop",birdsOn?(sc==="title"?0.2:dawn?0.5:0.35):0);
     // wildlife and fire
     const r=()=>Math.random();
     if(outside&&!rain){
-      if(!night&&!(sc==="spot"&&sp.boat)){ev.bird-=dt;if(ev.bird<0){bird();ev.bird=(dawn?1.5:3.5)+r()*(dawn?3:7);}}
+      if(!night&&!(sc==="spot"&&sp.boat)&&!(recBirds&&birdsOn)){ev.bird-=dt;if(ev.bird<0){bird();ev.bird=(dawn?1.5:3.5)+r()*(dawn?3:7);}}
       if(!night&&sp.salt&&sc==="spot"){ev.gull-=dt;if(ev.gull<0){gull();ev.gull=6+r()*12;}}
       if(night&&!(sc==="spot"&&sp.salt)){ev.cricket-=dt;if(ev.cricket<0){cricket();ev.cricket=0.4+r()*1.2;}ev.owl-=dt;if(ev.owl<0){owl();ev.owl=25+r()*40;}}}
     if(sc==="spot"&&sp.boat){ev.creakBoat-=dt;if(ev.creakBoat<0){creakBoat();ev.creakBoat=4+r()*8;}}
@@ -507,7 +567,14 @@ const SND=(()=>{
       if(F){
         if(F.vd>1.2){ev.drag-=dt;if(ev.drag<0){click(3600,0.04+Math.min(0.06,F.vd*0.01));ev.drag=1/Math.min(55,18+F.vd*6);}}
         if(F.T>0.82){ev.creak-=dt;if(ev.creak<0){const k=clamp((F.T-0.82)/0.25,0,1);tone(160+k*140,0.12,"sawtooth",0.015+0.04*k,0,120+k*100);ev.creak=0.35-0.22*k;}}
-        if(F.air>0.05&&lastAir<=0.05)S.splash();lastAir=F.air;}else lastAir=0;}
+        if(F.air>0.05&&lastAir<=0.05)S.splash(F.w);lastAir=F.air;}else lastAir=0;}
+    // music follows the scene: menu, inn, home, the water you're on, the weather and time of day, and big fights
+    let mk;
+    if(sc==="title")mk="menu_theme";else if(sc==="inn")mk="town";else if(sc==="home")mk="evening";
+    else{const BF=G.state==="fight"&&G.fish&&G.fish.f,big=BF&&(BF.legend||BF.rarity==="Very rare"||BF.rarity==="Legendary");
+      if(big)mk="big_catch_tension";else if(rain||wind)mk="storm";else if(night||c.time==="Dusk")mk="evening";
+      else if(sp.water==="River")mk="river";else mk="lake_day";}
+    wantMusic(vol("musVol")>0?mk:null); // music off = nothing downloaded
   }
   return Object.assign(S,{tick,setVols,unlock});
 })();
@@ -855,6 +922,8 @@ function landed(){
   const lbBest=lbOn()&&lb.share&&lbRecord(f,F.w,len,st);
   const unlocked=after>before?Object.keys(METHODS).filter(m=>METHODS[m].lvl>before&&METHODS[m].lvl<=after):[];
   const pb=!first&&F.w>prevPB;
+  if(after>before)SND.levelUp(0.5);else if(first||pb||f.legend)SND.bonus(0.5);
+  if(fits)SND.bag(after>before||first||pb||f.legend?2.6:0.9);
   showOverlay(`${f.legend?'<span class="tag" style="background:#d9a43a">Legend!</span>':""}${first?'<span class="tag">New species</span>':pb?'<span class="tag">Personal best</span>':""}
   <h2>${f.name}</h2>
   <div class="stars" aria-label="${st} of 5 stars">${stars(st)}</div>
@@ -3460,7 +3529,9 @@ function moreMenu(onBack){
 function credits(onBack){
   showOverlay(`<div class="sub">Kralnu Games</div><h2>Tight Lines</h2><div class="rule"></div>
   <p>Ideas, design and testing by Kris.<br>Built with Claude, an AI by Anthropic.</p>
-  <p class="note">Painted scenes, inn pictures and travel films supplied by Kris. All sound is synthesised in the game itself.</p>
+  <p class="note">Painted scenes, inn pictures and travel films supplied by Kris.</p>
+  <p class="note">Music by Andrey Sitkov (acoustic, placid, country, darkness and drama packs), used under his Humble Bundle music licence.</p>
+  <p class="note">Sound effects from the Humble Game Audio Collection by GameDev Market creators (Battle Inventory SFX, Sports Sound Effects Bundle, Card &amp; Board Games SFX &amp; Music, Fantasy Ultimate Music Collection, Casual Game Complete Music Pack), used under the GameDev Market licence. Water, rain and splash sounds by rubberduck (OpenGameArt, CC0); coin from 80 CC0 RPG SFX (CC0). Reel, line and wildlife sounds are synthesised in the game.</p>
   <p class="note">Fonts: Alegreya SC and Alegreya Sans by Huerta Tipográfica, SIL Open Font License.</p>
   <p class="note">kralnugames.com · hello@kralnugames.com</p>
   <p class="note" style="font-size:11px">v${VERSION}</p>
@@ -3590,7 +3661,7 @@ function howTo(onBack){
 }
 // Settings: four tiles, each showing its own rows. Rows are sorted into sections by the controls they hold.
 const SET_SEC={sens:"ctrl",mcOn:"ctrl",mcMsg:"ctrl",mcPrac:"ctrl",tiltOn:"ctrl",tiltMsg:"ctrl",tiltNow:"ctrl",tiltRange:"ctrl",tiltCal:"ctrl",tiltRv:"ctrl",msOn:"ctrl",msMsg:"ctrl",msForce:"ctrl",msForceV:"ctrl",msTest:"ctrl",
-  diffSel:"game",diffNote:"game",tuReplay:"game",evts:"game",toHC:"game",lbShare:"game",sfxVol:"look",sfxVolV:"look",ambVol:"look",ambVolV:"look",rvArt:"look",trAnim:"look",unl:"test",dbg:"test",strict:"test",strictv:"test"};
+  diffSel:"game",diffNote:"game",tuReplay:"game",evts:"game",toHC:"game",lbShare:"game",musVol:"look",musVolV:"look",sfxVol:"look",sfxVolV:"look",ambVol:"look",ambVolV:"look",rvArt:"look",trAnim:"look",unl:"test",dbg:"test",strict:"test",strictv:"test"};
 const SET_TILES=[["ctrl","🎮","Controls"],["game","🎲","Game"],["look","🎨","Sound and look"],["test","🧪","Testing"]];
 let setSec=null;
 function settingsScreen(onBack,sec){if(sec!==undefined)setSec=sec;settingsScreenRaw(onBack);
@@ -3615,9 +3686,10 @@ function settingsScreenRaw(onBack){
   <div class="row"><label for="evts">Random events</label><input id="evts" type="checkbox" ${save.settings.events!==false?"checked":""}></div>
   <p class="note">Animal encounters, strangers and finds while you travel, rest and sleep out.</p>
   <h3>Sound</h3>
+  <div class="row"><label for="musVol">Music volume <b id="musVolV">${Math.round((save.settings.musVol??0.45)*100)}%</b></label><input id="musVol" type="range" min="0" max="1" step="0.05" value="${save.settings.musVol??0.45}"></div>
   <div class="row"><label for="sfxVol">Effects volume <b id="sfxVolV">${Math.round((save.settings.sfxVol??0.8)*100)}%</b></label><input id="sfxVol" type="range" min="0" max="1" step="0.05" value="${save.settings.sfxVol??0.8}"></div>
   <div class="row"><label for="ambVol">Ambience volume <b id="ambVolV">${Math.round((save.settings.ambVol??0.6)*100)}%</b></label><input id="ambVol" type="range" min="0" max="1" step="0.05" value="${save.settings.ambVol??0.6}"></div>
-  <p class="note">Effects are the cast, reel, splashes and coins; ambience is the water, birds, weather and the inn.</p>
+  <p class="note">Music changes with where you are, the weather and big fights (0% means none is downloaded). Effects are the cast, reel, splashes and coins; ambience is the water, birds, weather and the inn.</p>
   <div class="row"><label for="rvArt">Painted scenes</label><input id="rvArt" type="checkbox" ${save.settings.riverArt!==false?"checked":""}></div>
   <p class="note">The river, lake and coast as painted scenes that change with the time of day. Turn it off for the drawn versions.</p>
   <div class="row"><label for="trAnim">Travel scenes</label><input id="trAnim" type="checkbox" ${save.settings.travelAnim!==false?"checked":""}></div>
@@ -3660,6 +3732,7 @@ function settingsScreenRaw(onBack){
       save.settings.tilt=true;persist();setTimeout(()=>{if(!TILT.seen)$("#tiltMsg").textContent="No tilt sensor reading. This device may not have one (most computers don't).";},1500);});};
   $("#tiltRange").oninput=e=>{save.settings.tiltRange=+e.target.value;$("#tiltRv").textContent=e.target.value+"°";persist();};
   $("#tiltCal").onclick=()=>{if(!TILT.seen){startTilt();toast("No tilt reading yet. Turn tilt on and try again.",true,2000);return;}save.settings.tiltZero=TILT.now;if(TILT.beta!=null)save.settings.pitchZero=TILT.beta;persist();toast("Calibrated. That's level, side to side and up and down.",false,1800);};
+  $("#musVol").oninput=e=>{save.settings.musVol=+e.target.value;$("#musVolV").textContent=Math.round(e.target.value*100)+"%";persist();SND.setVols();};
   $("#sfxVol").oninput=e=>{save.settings.sfxVol=+e.target.value;$("#sfxVolV").textContent=Math.round(e.target.value*100)+"%";persist();SND.setVols();};
   $("#sfxVol").onchange=()=>SND.coin();
   $("#ambVol").oninput=e=>{save.settings.ambVol=+e.target.value;$("#ambVolV").textContent=Math.round(e.target.value*100)+"%";persist();SND.setVols();};
